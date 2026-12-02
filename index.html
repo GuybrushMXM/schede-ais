@@ -678,6 +678,8 @@ const REQ = [
   ["annata","Annata"],["titolo","Titolo alc. %"]
 ];
 
+const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"];
+
 function raccogli(){
   const s = {id: Date.now(), salvata: new Date().toISOString()};
   ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => s[k] = document.getElementById(k).value);
@@ -749,7 +751,6 @@ function salvaScheda(){
   const s = raccogli();
   if(editingId){
     const old = load().find(x => x.id === editingId);
-    const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"];
     const cambiati = old ? CAMPI_GENERALI.filter(k => (old[k] || "") !== (s[k] || "")) : [];
     if(cambiati.length){
       // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
@@ -778,6 +779,10 @@ function exitEdit(){
   editingId = null;
   document.getElementById("btnSalva").textContent = "💾 Salva scheda";
   document.getElementById("btnCancelEdit").style.display = "none";
+}
+
+function esciDaModifica(){
+  if(editingId) exitEdit();
 }
 
 function annullaModifica(){
@@ -1054,14 +1059,22 @@ const ANNO_CORRENTE = new Date().getFullYear();
 let optA = "";
 for(let y = ANNO_CORRENTE; y >= 1472; y--) optA += `<option>${y}</option>`;
 document.getElementById("annata").innerHTML += optA;
-// Titolo alcolico: da 0% (dealcolizzati) al 20% con mezzi gradi
+// Titolo alcolico: da 0,5% al 20% con mezzi gradi
 let optT = "";
-for(let t = 0; t <= 20.01; t += 0.5) optT += `<option>${t.toFixed(1).replace(".", ",")}%</option>`;
+for(let t = 0.5; t <= 20.01; t += 0.5) optT += `<option>${t.toFixed(1).replace(".", ",")}%</option>`;
 document.getElementById("titolo").innerHTML += optT;
 // Campione: da 1 a 100
 let optC = "";
 for(let c = 1; c <= 100; c++) optC += `<option>${c}</option>`;
 document.getElementById("campione").innerHTML += optC;
+// se in modifica viene toccato un campo dei dati generali, si torna a "Salva scheda" (nuovo record)
+CAMPI_GENERALI.forEach(k => {
+  const el = document.getElementById(k);
+  if(el){
+    el.addEventListener("input", esciDaModifica);
+    el.addEventListener("change", esciDaModifica);
+  }
+});
 
 document.getElementById("data").valueAsDate = new Date();
 document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
