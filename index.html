@@ -171,7 +171,7 @@
   .pmodal.open{display:flex;}
   #printArea{display:none;}
   @media print{
-    @page{size:A4 portrait; margin:0;}
+    @page{size:A4 portrait; margin:12mm;}
     body{background:#fff; margin:0;}
     body > *:not(#printArea){display:none !important;}
     #printArea{display:block !important;}
@@ -186,7 +186,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.5</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v0.6</span></h1>
   <p>Valutazione a punti &amp; analitico-descrittiva</p>
 </header>
 
@@ -604,6 +604,7 @@ function selectFam(btn){
   }
   btn.classList.add("sel");
   famCorrente = fam;
+  descSel[fam] = descSel[fam] || [];
   const k = famKey(fam);
   const blk = document.createElement("div");
   blk.className = "subblock";
@@ -929,7 +930,7 @@ function carica(id){
 
 /* ================= PDF ================= */
 const pdfCSS = `<style>
-  .pdf-page{width:186mm; min-height:272mm; margin:0 auto; padding:10mm 12mm; page-break-after:always; font-family:Georgia,'Times New Roman',serif; color:#111; font-size:10.5px; line-height:1.4;}
+  .pdf-page{width:auto; min-height:256mm; margin:0; padding:2mm 0; page-break-after:always; font-family:Georgia,'Times New Roman',serif; color:#111; font-size:10.5px; line-height:1.4;}
   .pdf-page:last-child{page-break-after:auto;}
   .pdf-title{text-align:center; font-size:14px; letter-spacing:2px; margin:2mm 0 0; line-height:1.4;}
   .pdf-ais{text-align:center; font-size:10px; margin:1mm 0 6mm; letter-spacing:2px;}
@@ -977,14 +978,15 @@ function pdfTabellaPunti(s){
       h += `<tr><td>${label}</td><td class="cx">${c10}</td><td class="cx">${c9}</td><td class="cx">${c8}</td><td class="cx">${c7}</td><td class="cx">${String(peso).replace(".",",")}</td></tr>`;
     });
   });
-  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="4"></td><td style="text-align:right; font-size:13px; color:#000;">${s.punteggio}</td></tr>`;
-  h += `<tr><td class="grp">VALORE A COLONNA PIENA (SOLO PER IL CALCOLO RAPIDO)</td><td class="cx">100</td><td class="cx">90</td><td class="cx">80</td><td class="cx">70</td><td></td></tr>`;
+  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="5"></td></tr>`;
+  h += `<tr><td class="grp">VALORE A COLONNA PIENA (SOLO PER IL CALCOLO RAPIDO)</td><td class="cx">100</td><td class="cx">90</td><td class="cx">80</td><td class="cx">70</td><td class="cx" style="color:#000; font-weight:bold; font-size:12px;">${s.punteggio}</td></tr>`;
   return h;
 }
 
 function descrittoriTesto(s){
   if(!s.descrittori || !Object.keys(s.descrittori).length) return "—";
-  return Object.keys(s.descrittori).map(f => `${f}: ${s.descrittori[f].join(", ")}`).join("  ·  ");
+  return Object.keys(s.descrittori).map(f =>
+    s.descrittori[f].length ? `${f}: ${s.descrittori[f].join(", ")}` : f).join("  ·  ");
 }
 
 function pdfSezione(titolo, target, s){
