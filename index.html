@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Schede AIS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  :root{
+    --wine:#722f37; --wine-dark:#4a1d23; --bg:#f6f1ec; --card:#ffffff;
+    --text:#2b2320; --muted:#8a7f78; --accent:#b98a2f; --line:#e5dcd3;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:-apple-system, "Helvetica Neue", Arial, sans-serif;
+    background:var(--bg); color:var(--text); padding-bottom:90px;
+  }
+  header{
+    background:linear-gradient(135deg, var(--wine), var(--wine-dark));
+    color:#fff; padding:calc(env(safe-area-inset-top) + 18px) 18px 16px;
+    position:sticky; top:0; z-index:10; box-shadow:0 2px 10px rgba(0,0,0,.25);
+  }
+  header h1{margin:0; font-size:20px; letter-spacing:.5px;}
+  header p{margin:2px 0 0; font-size:12px; opacity:.8;}
+  .tabs{display:flex; gap:8px; padding:12px 14px 0;}
+  .tab{
+    flex:1; padding:10px; text-align:center; border-radius:10px 10px 0 0;
+    background:#e9e0d7; color:var(--muted); font-weight:600; font-size:14px;
+    border:none; cursor:pointer;
+  }
+  .tab.active{background:var(--card); color:var(--wine); box-shadow:0 -2px 6px rgba(0,0,0,.06);}
+  .page{display:none; padding:14px;}
+  .page.active{display:block;}
+  .card{
+    background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px;
+    box-shadow:0 1px 4px rgba(0,0,0,.07);
+  }
+  .card h2{
+    margin:0 0 12px; font-size:13px; text-transform:uppercase; letter-spacing:1px;
+    color:var(--wine); border-bottom:2px solid var(--wine); padding-bottom:6px;
+  }
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  label{display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px;}
+  input, select, textarea{
+    width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px;
+    font-size:16px; background:#fdfbf9; color:var(--text);
+  }
+  input:focus, select:focus, textarea:focus{outline:2px solid var(--wine); border-color:transparent;}
+  textarea{min-height:70px; resize:vertical;}
+  .row{display:flex; align-items:center; gap:10px; margin-top:8px;}
+  .row .lbl{flex:0 0 46%; font-size:14px; font-weight:600;}
+  .row .peso{flex:0 0 42px; font-size:12px; color:var(--muted); text-align:right;}
+  .row select{flex:1;}
+  .cat{
+    margin:16px 0 4px; font-size:12px; font-weight:700; color:var(--accent);
+    text-transform:uppercase; letter-spacing:.8px;
+  }
+  .total{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--wine); color:#fff; border-radius:12px; padding:14px 18px;
+    font-size:18px; font-weight:700; margin-bottom:14px;
+  }
+  .total span:last-child{font-size:26px;}
+  #fotoPreview{width:100%; max-height:220px; object-fit:cover; border-radius:10px; margin-top:8px; display:none;}
+  .btn{
+    display:block; width:100%; padding:15px; border:none; border-radius:12px;
+    font-size:16px; font-weight:700; cursor:pointer; margin-top:10px;
+  }
+  .btn-primary{background:var(--wine); color:#fff;}
+  .btn-soft{background:#efe6dc; color:var(--wine);}
+  .btn-danger{background:#fbeaea; color:#a33;}
+  .saved-item{
+    background:var(--card); border-radius:12px; padding:14px; margin-bottom:10px;
+    display:flex; gap:12px; align-items:center; box-shadow:0 1px 4px rgba(0,0,0,.07);
+  }
+  .saved-item img{width:54px; height:72px; object-fit:cover; border-radius:8px; flex:0 0 auto;}
+  .saved-item .info{flex:1; min-width:0;}
+  .saved-item .info b{display:block; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .saved-item .info small{color:var(--muted);}
+  .saved-item button{
+    border:none; background:none; font-size:18px; cursor:pointer; padding:6px;
+  }
+  .empty{text-align:center; color:var(--muted); padding:40px 0; font-size:14px;}
+  .badge{
+    display:inline-block; background:var(--accent); color:#fff; border-radius:20px;
+    padding:2px 10px; font-size:12px; font-weight:700; margin-left:6px;
+  }
+  /* pulsante info */
+  .lblrow{display:flex; align-items:center; gap:6px; margin-top:10px;}
+  .lblrow label{margin:0;}
+  .infobtn{
+    flex:0 0 auto; width:20px; height:20px; border-radius:50%; border:none;
+    background:var(--accent); color:#fff; font-size:12px; font-weight:700;
+    cursor:pointer; line-height:1; padding:0;
+  }
+  /* griglia descrittori */
+  .dgrid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:6px;}
+  .dfam{
+    padding:12px 4px; border:1px solid var(--line); border-radius:10px;
+    background:#fdfbf9; font-size:12px; font-weight:600; color:var(--text);
+    cursor:pointer; text-align:center;
+  }
+  .dfam.sel{background:var(--wine); color:#fff; border-color:var(--wine);}
+  #subWrap{margin-top:10px;}
+  .addbtn{
+    flex:0 0 auto; padding:0 16px; border:none; border-radius:10px;
+    background:var(--wine); color:#fff; font-size:20px; cursor:pointer;
+  }
+  #subBlocks{margin-top:10px;}
+  .subblock{padding:12px; background:#faf6f1; border:1px solid var(--line); border-radius:12px; margin-bottom:8px;}
+  .subblock .lblrow{margin-top:0;}
+  .chips{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;}
+  .subchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .subchip{
+    padding:7px 12px; border:1px solid var(--line); border-radius:16px;
+    background:#fff; font-size:12.5px; font-weight:600; color:var(--text); cursor:pointer;
+  }
+  .subchip.on{background:var(--wine); color:#fff; border-color:var(--wine);}
+  .chip{
+    background:#f3e8d8; color:var(--wine-dark); border-radius:16px;
+    padding:5px 12px; font-size:13px; font-weight:600;
+  }
+  .chip b{cursor:pointer; margin-left:4px; color:#a33;}
+  /* modale info */
+  #infoModal{
+    display:none; position:fixed; inset:0; z-index:100;
+    background:rgba(0,0,0,.55); padding:20px;
+    align-items:flex-end; justify-content:center;
+  }
+  #infoModal.open{display:flex;}
+  .mbox{
+    background:#fff; border-radius:18px 18px 0 0; padding:22px;
+    max-width:520px; width:100%; max-height:75vh; overflow-y:auto;
+  }
+  .mbox h3{margin:0 0 10px; color:var(--wine); font-size:17px;}
+  .mbox p{margin:0 0 14px; font-size:14px; line-height:1.6; white-space:pre-line;}
+  .miss{outline:2px solid #c0392b !important; border-color:#c0392b !important; background:#fdf3f2 !important;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍷 Schede AIS</h1>
+  <p>Valutazione a punti &amp; analitico-descrittiva</p>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('nuova', this)">Nuova scheda</button>
+  <button class="tab" onclick="showTab('scarica', this)">Le mie schede <span id="countBadge" class="badge" style="display:none"></span></button>
+</div>
+
+<!-- ============ PAGINA NUOVA SCHEDA ============ -->
+<div id="nuova" class="page active">
+
+  <div class="card">
+    <h2>Dati generali</h2>
+    <div class="grid2">
+      <div><label>Degustatore</label><input id="degustatore"></div>
+      <div><label>Luogo</label>
+        <div style="display:flex;gap:6px;">
+          <input id="luogo" style="flex:1;">
+          <button type="button" onclick="prendiPosizione(this)" style="flex:0 0 auto;padding:0 14px;border:none;border-radius:10px;background:var(--wine);color:#fff;font-size:18px;cursor:pointer;">📍</button>
+        </div>
+      </div>
+      <div><label>Data</label><input id="data" type="date"></div>
+      <div><label>Ora</label><input id="ora" type="time"></div>
+      <div><label>Tipologia vino</label>
+        <select id="tipologia"><option value="">—</option>
+          <option>Bianco fermo</option><option>Bianco frizzante</option><option>Spumante bianco</option>
+          <option>Rosso fermo</option><option>Rosso frizzante</option><option>Spumante rosso</option>
+          <option>Rosato</option><option>Rosato spumante</option>
+          <option>Vino dolce / passito</option><option>Liquoroso</option>
+        </select>
+      </div>
+      <div><label>Campione n.</label><input id="campione" type="number"></div>
+      <div style="grid-column:1/-1"><label>Denominazione vino</label><input id="denominazione" placeholder="es. Barolo DOCG"></div>
+      <div><label>Annata</label><select id="annata"><option value="">—</option></select></div>
+      <div><label>Titolo alc. %</label><select id="titolo"><option value="">—</option></select></div>
+      <div><label>Prezzo (€)</label><input id="prezzo" type="number" step="0.01" min="0" placeholder="0.00"></div>
+      <div><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*"></div>
+    </div>
+    <img id="fotoPreview" alt="Foto bottiglia">
+  </div>
+
+  <div class="card">
+    <h2>Scheda analitico-descrittiva</h2>
+
+    <div class="cat">Esame visivo</div>
+    <div id="visivoForm"></div>
+
+    <div class="cat">Esame olfattivo</div>
+    <div id="olfattivoForm"></div>
+
+    <div class="cat">Esame gusto-olfattivo</div>
+    <div id="gustoForm"></div>
+
+    <div class="cat">Considerazioni finali</div>
+    <div id="finaliForm"></div>
+  </div>
+
+  <div class="card">
+    <h2>Scheda di valutazione a punti</h2>
+    <div id="puntiForm"></div>
+  </div>
+
+  <div class="total"><span>PUNTEGGIO TOTALE</span><span id="totale">100</span></div>
+
+  <button class="btn btn-primary" onclick="salvaScheda()">💾 Salva scheda</button>
+  <button class="btn btn-soft" onclick="salvaPDF()">🧾 Salva in PDF</button>
+  <button class="btn btn-soft" onclick="azzera()">Azzera scheda</button>
+</div>
+
+<!-- ============ PAGINA STORICO ============ -->
+<div id="scarica" class="page">
+  <div id="listaSchede"></div>
+  <button class="btn btn-soft" onclick="esportaJSON()">⬇️ Esporta tutto (JSON)</button>
+  <button class="btn btn-danger" onclick="cancellaTutto()">🗑 Cancella tutto</button>
+</div>
+
+<div id="infoModal" onclick="if(event.target===this)closeInfo()">
+  <div class="mbox">
+    <h3 id="infoTitle"></h3>
+    <p id="infoText"></p>
+    <button class="btn btn-primary" onclick="closeInfo()">Chiudi</button>
+  </div>
+</div>
+
+<script>
+/* ================= DATI ================= */
+const VOTI = ["10","9","8","7","6","5","4","3","2","1"];
+
+const PUNTI = [
+  {cat:"Esame visivo – 10%", voci:[
+    ["aspetto","Aspetto",1]
+  ]},
+  {cat:"Esame olfattivo – 30%", voci:[
+    ["olf_intensita","Intensità",0.5],
+    ["olf_purezza","Purezza, eleganza",1],
+    ["olf_complessita","Complessità, attrattiva",1.5]
+  ]},
+  {cat:"Esame gusto-olfattivo – 40%", voci:[
+    ["gus_intensita","Intensità, struttura",0.5],
+    ["gus_equilibrio","Equilibrio",1],
+    ["gus_espressivita","Espressività, eleganza",1],
+    ["gus_persistenza","Persistenza, attrattiva",1.5]
+  ]},
+  {cat:"Valutazioni/considerazioni finali – 20%", voci:[
+    ["fin_armonia","Armonia complessiva",0.5],
+    ["fin_qualita","Qualità, carattere complessivo",1.5]
+  ]}
+];
+
+const LISTE = {
+  /* Esame visivo */
+  limpidezza: ["Velato","Abbastanza limpido","Limpido","Cristallino","Brillante"],
+  coloreBianchi: ["Verdolino","Paglierino","Dorato","Ambrato"],
+  coloreRose: ["Fiore di pesco","Ramato","Salmone","Corallo","Peonia"],
+  coloreRossi: ["Amaranto","Rubino","Carminio","Granato","Aranciato"],
+  consistenza: ["Scorrevole","Consistente","Viscoso"],
+  efNumero: ["Scarse","Mediamente numerose","Numerose"],
+  efVelocita: ["Rapida","Media","Lenta"],
+  efGrana: ["Grossolane","Mediamente fini","Fini"],
+  efPersistenza: ["Evanescenti","Mediamente persistenti","Persistenti"],
+  /* Esame olfattivo */
+  olfInt: ["Moderatamente intenso","Intenso","Molto intenso"],
+  olfDesc: ["Aromatico","Varietale","Fruttato","Floreale","Vegetale","Fragrante","Speziato","Pasticceria/panificazione","Empireumatico"],
+  olfCompl: ["Moderatamente complesso","Complesso","Ampio"],
+  qualita5: ["Accettabile","Buono","Distinto","Ottimo","Eccellente"],
+  /* Esame gusto-olfattivo */
+  dolcezza: ["Secco","Poco dolce","Moderatamente dolce","Dolce","Molto dolce"],
+  acidita: ["Poco fresco","Moderatamente fresco","Fresco","Vibrante","Acidulo"],
+  alcolicita: ["Poco caldo","Moderatamente caldo","Caldo","Molto caldo","Alcolico"],
+  tannicita: ["Poco tannico","Moderatamente tannico","Tannico","Tenace","Astringente"],
+  rotondita: ["Poco morbido","Moderatamente morbido","Morbido","Vellutato","Pastoso"],
+  sapidita: ["Poco sapido","Moderatamente sapido","Sapido","Saporito","Salato"],
+  efGusto: ["Delicata","Moderata","Vivace","Esuberante","Incisiva"],
+  gusInt: ["Moderatamente intenso","Intenso","Molto intenso"],
+  struttura: ["Di medio corpo","Di corpo pieno","Robusto"],
+  equilibrio: ["Poco equilibrato","Mediamente equilibrato","Equilibrato"],
+  gusPers: ["Moderatamente persistente","Persistente","Molto persistente"],
+  /* Considerazioni finali */
+  evolutivo: ["Pronto","Maturo"],
+  armonia: ["Poco armonico","Mediamente armonico","Armonico"]
+};
+
+/* Campi descrittivi: [id, etichetta, lista, sempreVisibile?] */
+const DESC = {
+  visivo: [
+    ["limpidezza","Limpidezza","limpidezza",1],
+    ["coloreB","Colore (bianchi)","coloreBianchi"],
+    ["coloreR","Colore (rosé)","coloreRose"],
+    ["coloreRo","Colore (rossi)","coloreRossi"],
+    ["consistenza","Consistenza (fermi)","consistenza"],
+    ["efNumero","Effervescenza: n° catenelle","efNumero"],
+    ["efVelocita","Effervescenza: velocità ascesa","efVelocita"],
+    ["efGrana","Effervescenza: grana","efGrana"],
+    ["efPersistenza","Effervescenza: persistenza","efPersistenza"]
+  ],
+  olfattivo: [
+    ["intensitaO","Intensità","olfInt",1],
+    ["descrittori","Descrittori","GRID"],
+    ["complessita","Complessità","olfCompl",1],
+    ["qualitaO","Qualità olfattiva","qualita5",1]
+  ],
+  gusto: [
+    ["dolcezza","Dolcezza","dolcezza",1],
+    ["acidita","Acidità","acidita",1],
+    ["alcolicita","Alcolicità","alcolicita",1],
+    ["tannicita","Tannicità","tannicita"],
+    ["rotondita","Rotondità","rotondita",1],
+    ["sapidita","Sapidità","sapidita",1],
+    ["effGusto","Effervescenza","efGusto"],
+    ["intensitaG","Intensità","gusInt",1],
+    ["struttura","Struttura","struttura",1],
+    ["equilibrioG","Equilibrio","equilibrio",1],
+    ["persistenzaG","Persistenza","gusPers",1],
+    ["qualitaG","Qualità gusto-olfattiva","qualita5",1]
+  ],
+  finali: [
+    ["evolutivo","Stato evolutivo","evolutivo",1],
+    ["armoniaF","Armonia","armonia",1],
+    ["qualitaF","Qualità complessiva","qualita5",1]
+  ]
+};
+
+const NOTE = ["visivo","olfattivo","gusto","finali"];
+
+const FAMIGLIE = ["Aromatico","Varietale","Fruttato","Floreale","Vegetale","Fragrante","Speziato","Pasticceria/Panificazione","Empireumatico"];
+
+const SUBS = {
+  "Aromatico": ["Litchi","Moscato","Geranio","Rosa","Sambuco","Albicocca"],
+  "Varietale": ["Peperone","Foglia di pomodoro","Ciliegia","Violetta","Tartufo","Mora selvatica"],
+  "Fruttato": ["Mela","Pera","Pesca","Albicocca","Agrumi","Ciliegia","Lampone","Mora","Ribes","Ananas","Banana","Frutto della passione","Frutta secca","Confettura"],
+  "Floreale": ["Rosa","Violetta","Glicine","Acacia","Biancospino","Sambuco","Camomilla","Fiori d'arancio"],
+  "Vegetale": ["Erba tagliata","Peperone","Foglia di pomodoro","Fieno","Tè","Asparago"],
+  "Fragrante": ["Eucalipto","Mentolo","Pino","Resina","Incenso","Salvia","Timo"],
+  "Speziato": ["Vaniglia","Cannella","Pepe","Chiodi di garofano","Noce moscata","Liquirizia","Zafferano"],
+  "Pasticceria/Panificazione": ["Crosta di pane","Lievito","Burro","Yogurt","Biscotto","Pan brioche","Pasta frolla","Crosta di pane tostato"],
+  "Empireumatico": ["Caffè","Cacao","Cioccolato","Tabacco","Cuoio","Affumicato","Pietra focaia","Caramello"]
+};
+let descSel = {};
+let famCorrente = null;
+
+/* ================= RENDER FORM ================= */
+function sel(id, lista, required){
+  let h = `<select id="${id}"><option value="">—</option>`;
+  LISTE[lista].forEach(v => h += `<option>${v}</option>`);
+  h += `</select>`;
+  return h;
+}
+
+function renderPunti(){
+  let h = "";
+  PUNTI.forEach(g => {
+    h += `<div class="cat">${g.cat}</div>`;
+    g.voci.forEach(([id,label,peso]) => {
+      h += `<div class="row"><div class="lbl">${label}</div><div class="peso">${String(peso).replace(".",",")}</div>
+            <select id="${id}" onchange="calcola()">` +
+            `<option value="" selected>—</option>` +
+            VOTI.map(v => `<option>${v}</option>`).join("") +
+            `</select></div>`;
+    });
+  });
+  document.getElementById("puntiForm").innerHTML = h;
+}
+
+function renderDesc(target, campi){
+  let h = "";
+  campi.forEach(([id,label,lista]) => {
+    h += `<div class="lblrow"><label>${label}</label><button type="button" class="infobtn" onclick="showInfo('${id}')">i</button></div>`;
+    if(lista === "GRID"){
+      h += `<div class="dgrid">` + FAMIGLIE.map(f => `<button type="button" class="dfam" data-fam="${f}">${f}</button>`).join("") + `</div>
+        <div id="subBlocks"></div>`;
+    }
+    else h += sel(id, lista);
+  });
+  h += `<label>Osservazioni</label><textarea id="note_${target}"></textarea>`;
+  document.getElementById(target+"Form").innerHTML = h;
+  document.querySelectorAll("#descGrid .dfam, .dgrid .dfam").forEach(b => b.onclick = () => selectFam(b));
+}
+
+renderPunti();
+renderDesc("visivo", DESC.visivo);
+renderDesc("olfattivo", DESC.olfattivo);
+renderDesc("gusto", DESC.gusto);
+renderDesc("finali", DESC.finali);
+
+/* ================= DESCRITTORI (griglia + sotto-descrittori) ================= */
+function famKey(f){ return f.replace(/[^a-z0-9]/gi, ""); }
+
+function selectFam(btn){
+  const fam = btn.dataset.fam;
+  if(btn.classList.contains("sel")){
+    btn.classList.remove("sel");
+    delete descSel[fam];
+    const b = document.getElementById("subWrap_" + famKey(fam));
+    if(b) b.remove();
+    return;
+  }
+  btn.classList.add("sel");
+  famCorrente = fam;
+  const k = famKey(fam);
+  const blk = document.createElement("div");
+  blk.className = "subblock";
+  blk.id = "subWrap_" + k;
+  blk.innerHTML = `
+    <div class="lblrow"><label>Sotto-descrittori · ${fam} (facoltativi)</label></div>
+    <div class="subchips" id="subchips_${k}">
+      ${(SUBS[fam] || []).map(s => `<button type="button" class="subchip" onclick="toggleSub('${fam}','${s}')">${s}</button>`).join("")}
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;">
+      <input id="subNew_${k}" placeholder="Altro sotto-descrittore…" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustom('${fam}');}">
+      <button type="button" class="addbtn" onclick="addCustom('${fam}')">+</button>
+    </div>
+    <div class="chips" id="chips_${k}"></div>`;
+  document.getElementById("subBlocks").appendChild(blk);
+}
+
+function toggleSub(fam, s){
+  const arr = descSel[fam] = descSel[fam] || [];
+  const i = arr.indexOf(s);
+  if(i >= 0) arr.splice(i, 1); else arr.push(s);
+  if(!arr.length) delete descSel[fam];
+  renderChips(fam);
+}
+
+function addCustom(fam){
+  const k = famKey(fam);
+  const inp = document.getElementById("subNew_" + k);
+  const v = inp.value.trim();
+  if(!v) return;
+  const arr = descSel[fam] = descSel[fam] || [];
+  if(arr.indexOf(v) < 0) arr.push(v);
+  inp.value = "";
+  renderChips(fam);
+}
+
+function removeSub(fam, idx){
+  descSel[fam].splice(idx, 1);
+  if(!descSel[fam].length) delete descSel[fam];
+  renderChips(fam);
+}
+
+function renderChips(fam){
+  const k = famKey(fam);
+  const el = document.getElementById("chips_" + k);
+  if(el) el.innerHTML = (descSel[fam] || []).map((s, i) =>
+    `<span class="chip">${s} <b onclick="removeSub('${fam}',${i})">×</b></span>`).join("");
+  const sc = document.getElementById("subchips_" + k);
+  if(sc) sc.querySelectorAll(".subchip").forEach(c =>
+    c.classList.toggle("on", (descSel[fam] || []).indexOf(c.textContent) >= 0));
+}
+
+function clearDesc(){
+  descSel = {}; famCorrente = null;
+  document.querySelectorAll(".dfam").forEach(b => b.classList.remove("sel"));
+  document.getElementById("subBlocks").innerHTML = "";
+}
+
+/* ================= INFO (testi dal metodo AIS) ================= */
+const INFO = {
+  limpidezza:{t:"Limpidezza e trasparenza", d:"Valuta l'assenza di particelle in sospensione. Scala: velato → abbastanza limpido → limpido → cristallino → brillante. Un vino limpido o cristallino indica corretta tecnica di cantina e buona conservazione; la brillantezza è tipica di bianchi e spumanti di alta qualità e segnala vivacità e acidità. Un vino velato può segnalare sedimenti (non sempre un difetto nei rossi affinati o non filtrati) oppure problemi come rifermentazioni."},
+  coloreB:{t:"Colore (bianchi)", d:"Si valutano tonalità e intensità; la tonalità rivela soprattutto lo stato evolutivo (il vino invecchiando va dal verde all'ambra).\n• Verdolino: vino molto giovane o da uve poco mature\n• Paglierino: bianco giovane e fresco, la tonalità più comune\n• Dorato: maggiore maturità, struttura, eventuale legno\n• Ambrato: vino evoluto, passito, liquoroso o ossidativo (Marsala, vin santo)\nLeggi il colore inclinando il calice di 45° su sfondo bianco, osservando il disco e l'unghia (il bordo)."},
+  coloreR:{t:"Colore (rosé)", d:"Scala dal rosa tenue al chiaretto. Il rosa più carico (chiaretto/cerasuolo) indica maggiore concentrazione e struttura; il tenue indica un rosato più leggero e fresco."},
+  coloreRo:{t:"Colore (rossi)", d:"La tonalità rivela lo stato evolutivo: il rosso invecchiando va dal porpora all'aranciato.\n• Amaranto/porpora: vino molto giovane, riflessi blu-violacei\n• Rubino: giovane o di media evoluzione, la tonalità più diffusa\n• Granato: vino evoluto, riflessi che virano all'arancio\n• Aranciato: vino molto vecchio o in declino\nL'unghia del calice è cruciale: se vira al granato/aranciato denuncia evoluzione anche quando il disco appare giovane."},
+  consistenza:{t:"Consistenza", d:"Valuta la \"densità\" del vino: fai roteare il calice e osserva gli archetti (lacrime/gambe) che si formano sulle pareti. Archetti fitti, lenti e numerosi indicano un vino ricco di alcol e sostanze estrattive (zuccheri, glicerina), quindi strutturato. Dipendono in larga parte dall'alcol (effetto Marangoni) e dalla glicerina: un vino consistente è strutturato, ma non automaticamente migliore."},
+  efNumero:{t:"Effervescenza: numero catenelle", d:"Per spumanti e frizzanti: quantità delle bollicine nel calice, da scarse a numerose. Tante catenelle ben distribuite indicano una CO₂ ben integrata."},
+  efVelocita:{t:"Effervescenza: velocità di ascesa", d:"Velocità con cui le bollicine risalgono nel calice: rapida, media o lenta. Un'ascesa lenta e regolare è indice di qualità."},
+  efGrana:{t:"Effervescenza: grana delle bollicine", d:"Dimensione delle bollicine (perlage): da grossolane a fini. Una grana fine e persistente è tipica dei grandi Metodo Classico (Franciacorta, Trento DOC, Champagne); bollicine grossolane e fugaci segnalano vini più semplici, spesso da Charmat di base."},
+  efPersistenza:{t:"Effervescenza: persistenza", d:"Quanto a lungo le bollicine durano nel calice: da evanescenti a persistenti. La persistenza, insieme alla grana fine, è uno dei principali indici di qualità di uno spumante."},
+  intensitaO:{t:"Intensità olfattiva", d:"La forza con cui i profumi raggiungono il naso: da carente/poco intenso a molto intenso. Dipende da quantità e volatilità delle molecole odorose: vitigno, maturazione delle uve, tecnica e stato evolutivo. Un Gewürztraminer o un Moscato sono molto intensi; un vino neutro sarà poco intenso.\nTecnica: annusa prima a calice fermo, poi rotea il calice e annusa di nuovo. Inalazioni brevi e ripetute (il naso si affatica in fretta)."},
+  descrittori:{t:"Descrittori aromatici", d:"Identifica le famiglie di profumi e i singoli riconoscimenti.\n• Aromi primari (varietali): dall'uva — floreali (rosa, violetta, acacia), fruttati (mela, agrumi, frutti rossi), vegetali (erba tagliata, peperone)\n• Aromi secondari (fermentativi): lievito, crosta di pane, latticini\n• Aromi terziari (bouquet): da affinamento — speziato (vaniglia, cannella, pepe), tostato/empireumatico (caffè, cacao, tabacco, cuoio), balsamico, sottobosco, tartufo\nSeleziona una famiglia dalla griglia e aggiungi i sotto-descrittori (es. Floreale → rosa, violetta)."},
+  complessita:{t:"Complessità olfattiva", d:"La ricchezza e varietà dei profumi, cioè quanti e quanto diversi sono i riconoscimenti: da poco complesso a complesso, fino ad ampio. Un vino giovane e semplice esprime poche note; un grande vino evoluto sviluppa una gamma articolata. La complessità cresce tipicamente con l'affinamento, perché il bouquet sostituisce progressivamente l'aroma primario."},
+  qualitaO:{t:"Qualità olfattiva", d:"Giudizio di finezza, eleganza, pulizia e tipicità del quadro aromatico: da accettabile/comune a eccellente. Qui si penalizzano i difetti (tappo/TCA, ossidazione, riduzione) e si premia l'armonia dei profumi. Attenzione: intensità e qualità sono parametri distinti — un naso può essere intenso ma sgraziato, o delicato ma finissimo."},
+  dolcezza:{t:"Dolcezza (zuccheri)", d:"Percezione zuccherina che determina la categoria:\n• Secco: fino a ~4 g/l (fino a 9 se acidità elevata)\n• Abboccato: ~4-12 g/l\n• Amabile: ~12-45 g/l\n• Dolce: oltre 45 g/l\nPer gli spumanti: pas dosé (<3), extra brut (0-6), brut (<12), extra dry (12-17), dry (17-32), demi-sec (32-50), dolce (>50 g/l). Anche in un secco, una minima sensazione di frutto maturo dona rotondità."},
+  acidita:{t:"Acidità (freschezza)", d:"Sensazione di freschezza e salivazione (acidi tartarico, malico, lattico, citrico), percepita ai lati della lingua. Confère vivacità, allunga la beva ed è responsabile della longevità. Senza acidità il vino è \"stanco\", \"molle\"; con troppa è \"verde\", \"aggressivo\"."},
+  alcolicita:{t:"Alcolicità (pseudocalore)", d:"La sensazione di calore data dall'etanolo (non è una temperatura reale). Un giusto tenore dona corpo e avvolgenza; un eccesso brucia e squilibra (vino \"alcolico\"); una carenza lo rende \"leggero\" o \"magro\"."},
+  tannicita:{t:"Tannicità", d:"Presente soprattutto nei rossi: derivano da bucce, vinaccioli, raspi e legno. Danno la sensazione tattile di astringenza (allappamento, secchezza alle gengive). Tannini giovani: ruvidi e aggressivi; con l'affinamento diventano vellutati. Sono fondamentali per struttura e invecchiamento dei rossi."},
+  rotondita:{t:"Rotondità (polialcoli)", d:"La morbidezza data da glicerina e altri polialcoli: sensazione di vellutato, pastosità, \"carezza\" al palato. Sono i principali responsabili della rotondità del vino, insieme a zuccheri e alcol."},
+  sapidita:{t:"Sapidità (mineralità)", d:"Sensazione di salinità e saporosità data dai sali minerali. Contribuisce alla bevibilità e alla complessità; spesso legata al terroir (zone vulcaniche, costiere, calcaree)."},
+  effGusto:{t:"Effervescenza in bocca", d:"La pungenza tattile della CO₂ in bocca: da delicata a incisiva. Percepita soprattutto su lingua e palato; contribuisce alla freschezza, tipica di spumanti e frizzanti."},
+  intensitaG:{t:"Intensità gustativo-olfattiva", d:"La forza delle sensazioni percepite in bocca, comprese quelle olfattive per via retronasale: da carente a molto intenso. Aspira un filo d'aria a labbra socchiuse per liberare i profumi."},
+  struttura:{t:"Struttura (corpo)", d:"La \"massa\" del vino: l'insieme delle sostanze non volatili (estratto secco) percepito come pienezza e peso in bocca. Collegata alla consistenza visiva: un vino consistente sarà tendenzialmente strutturato. Da leggero/magro a di medio corpo, di corpo pieno, robusto."},
+  equilibrio:{t:"Equilibrio", d:"Il giudizio di sintesi sul rapporto tra durezze (acidità, tannini, sapidità) e morbidezze (zuccheri, alcol, polialcoli): sono i due piatti di una bilancia. Durezze prevalenti = vino nervoso, magro, verde; morbidezze prevalenti = molle, stucchevole, pesante. Va sempre rapportato alla tipologia: in un bianco giovane ci si aspetta le durezze in evidenza; in un rosso da invecchiamento tannini importanti bilanciati da alcol e morbidezza."},
+  persistenzaG:{t:"Persistenza (PAI)", d:"Persistenza Aromatica Intensa: i secondi di retrogusto dopo la deglutizione (1 caudalia = 1 secondo). Scala: meno di 4s corta, 4-6 abbastanza persistente, 6-8 persistente, oltre 8 molto persistente. È uno dei più affidabili indicatori di qualità: il finale lungo e pulito distingue i grandi vini."},
+  qualitaG:{t:"Qualità gusto-olfattiva", d:"Giudizio finale di finezza e pulizia del gusto: da accettabile/comune a eccellente. Considera la coerenza tra naso e bocca e l'assenza di difetti gustativi (astringenza eccessiva, amaro sgradevole, ossidazione o riduzione percepite al palato)."},
+  evolutivo:{t:"Stato evolutivo", d:"Il momento della vita del vino, incrociando colore, profumi e gusto:\n• Giovane/immaturo: componenti non fuse, tannini ruvidi, non ancora pronto\n• Pronto: esprime al meglio le proprie caratteristiche, godibile ora\n• Maturo: al culmine, bouquet pienamente sviluppato\n• Vecchio/in declino: perde freschezza, emergono note ossidate"},
+  armoniaF:{t:"Armonia", d:"Il giudizio supremo: la sintesi totale dei tre esami e la coerenza con la tipologia. In un vino armonico tutto \"torna\": il colore annuncia ciò che il naso conferma e la bocca completa. Distingue un vino tecnicamente corretto da un vino emozionante."},
+  qualitaF:{t:"Qualità complessiva", d:"Il giudizio finale complessivo, sempre rapportato alla tipologia e alla denominazione: un vino non si giudica in assoluto, ma rispetto a ciò che dovrebbe essere. Un vino semplice ma perfettamente riuscito nel suo genere può meritare un giudizio alto nella sua categoria."}
+};
+
+function showInfo(key){
+  const i = INFO[key];
+  if(!i) return;
+  document.getElementById("infoTitle").textContent = i.t;
+  document.getElementById("infoText").textContent = i.d;
+  document.getElementById("infoModal").classList.add("open");
+}
+function closeInfo(){ document.getElementById("infoModal").classList.remove("open"); }
+
+/* ================= PUNTEGGIO ================= */
+function calcola(){
+  let tot = 0, vuoti = 0;
+  PUNTI.forEach(g => g.voci.forEach(([id,label,peso]) => {
+    const raw = document.getElementById(id).value;
+    if(!raw){ vuoti++; return; }
+    tot += parseInt(raw) * peso;
+  }));
+  document.getElementById("totale").textContent = vuoti ? "—" : Math.round(tot);
+}
+
+/* ================= FOTO ================= */
+let fotoBase64 = "";
+document.getElementById("foto").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    fotoBase64 = ev.target.result;
+    const img = document.getElementById("fotoPreview");
+    img.src = fotoBase64; img.style.display = "block";
+  };
+  r.readAsDataURL(f);
+});
+
+/* ================= GPS ================= */
+function prendiPosizione(btn){
+  if(!navigator.geolocation){ alert("Geolocalizzazione non disponibile."); return; }
+  btn.disabled = true; btn.textContent = "…";
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const {latitude: lat, longitude: lon} = pos.coords;
+    let testo = "";
+    try{
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=it`, {headers:{"Accept-Language":"it"}});
+      const j = await r.json();
+      const a = j.address || {};
+      testo = [a.village || a.town || a.city || a.municipality, a.state].filter(Boolean).join(" (") + (a.state ? ")" : "");
+      if(!testo) testo = j.display_name || "";
+    }catch(e){
+      testo = "";
+    }
+    if(!testo) testo = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    document.getElementById("luogo").value = testo;
+    btn.disabled = false; btn.textContent = "📍";
+  }, err => {
+    btn.disabled = false; btn.textContent = "📍";
+    alert("Posizione non ottenuta: " + err.message);
+  }, {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
+}
+
+/* ================= STORAGE ================= */
+const KEY = "ais_schede";
+const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+const store = a => localStorage.setItem(KEY, JSON.stringify(a));
+
+const REQ = [
+  ["degustatore","Degustatore"],["luogo","Luogo"],["data","Data"],["ora","Ora"],
+  ["tipologia","Tipologia vino"],["campione","Campione n."],["denominazione","Denominazione vino"],
+  ["annata","Annata"],["titolo","Titolo alc. %"],["prezzo","Prezzo"]
+];
+
+function raccogli(){
+  const s = {id: Date.now(), salvata: new Date().toISOString()};
+  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => s[k] = document.getElementById(k).value);
+  PUNTI.forEach(g => g.voci.forEach(([id]) => s[id] = document.getElementById(id).value));
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([id]) => { const el = document.getElementById(id); if(el) s[id] = el.value; });
+    s["note_"+t] = document.getElementById("note_"+t).value;
+  });
+  s.descrittori = JSON.parse(JSON.stringify(descSel));
+  s.punteggio = document.getElementById("totale").textContent;
+  s.foto = fotoBase64;
+  return s;
+}
+
+function valida(){
+  const mancanti = [];
+  let primo = null;
+  const segna = (el, label) => {
+    el.classList.add("miss");
+    el.addEventListener("input", () => el.classList.remove("miss"), {once:true});
+    el.addEventListener("change", () => el.classList.remove("miss"), {once:true});
+    if(!primo) primo = el;
+    mancanti.push(label);
+  };
+  REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
+  PUNTI.forEach(g => g.voci.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value) segna(el, "Voto: " + l); }));
+  Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
+    if(id === "descrittori") return;
+    const el = document.getElementById(id);
+    if(el && !el.value) segna(el, l);
+  }));
+  if(mancanti.length){
+    alert("⚠️ Scheda incompleta — campi mancanti (" + mancanti.length + "):\n\n• " + mancanti.join("\n• "));
+    primo.scrollIntoView({behavior:"smooth", block:"center"});
+    return false;
+  }
+  return true;
+}
+
+function salvaScheda(){
+  if(!valida()) return;
+  const s = raccogli();
+  const a = load(); a.unshift(s); store(a);
+  aggiornaLista();
+  alert("Scheda salvata ✔");
+  showTab('scarica', document.querySelectorAll('.tab')[1]);
+}
+
+/* ================= PDF ================= */
+const pdfCSS = `<style>
+  .pdf-page{width:186mm; min-height:272mm; margin:0 auto; padding:10mm 12mm; page-break-after:always; font-family:Georgia,'Times New Roman',serif; color:#111; font-size:10.5px; line-height:1.4;}
+  .pdf-page:last-child{page-break-after:auto;}
+  .pdf-title{text-align:center; font-size:14px; letter-spacing:2px; margin:2mm 0 0; line-height:1.4;}
+  .pdf-ais{text-align:center; font-size:10px; margin:1mm 0 6mm; letter-spacing:2px;}
+  table.info{width:100%; border-collapse:collapse; margin-bottom:5mm;}
+  table.info td{border:1px solid #333; padding:2mm 3mm; font-size:9.5px; height:10mm; vertical-align:top; width:25%;}
+  table.info b{font-size:11px;}
+  table.punti, table.vals{width:100%; border-collapse:collapse;}
+  table.punti th, table.punti td{border:1px solid #333; padding:1.6mm 2mm; font-size:10px;}
+  table.punti th{background:#efe9e1; text-align:center;}
+  td.grp{font-weight:bold; background:#f7f3ee;}
+  td.cx{text-align:center; font-weight:bold; font-size:11px;}
+  .pw{color:#555; font-size:8.5px;}
+  tr.totrow td{font-weight:bold; font-size:12px; background:#efe9e1;}
+  .sez{font-weight:bold; text-transform:uppercase; letter-spacing:1.5px; margin:4mm 0 1.5mm; border-bottom:1.5px solid #333; padding-bottom:1mm; font-size:11px;}
+  table.vals{margin-bottom:1mm;}
+  table.vals td{border:1px solid #666; padding:1.6mm 2.5mm; font-size:10px; vertical-align:top;}
+  table.vals td:first-child{width:32%; font-weight:bold; background:#faf7f3;}
+</style>`;
+
+function pdfInfo(s){
+  return `<table class="info">
+    <tr><td>Degustatore<br><b>${s.degustatore}</b></td><td>Luogo<br><b>${s.luogo}</b></td><td>Data<br><b>${s.data}</b></td><td>Ora<br><b>${s.ora}</b></td></tr>
+    <tr><td colspan="2">Tipologia vino<br><b>${s.tipologia}</b></td><td colspan="2">Campione n.<br><b>${s.campione}</b></td></tr>
+    <tr><td colspan="2">Denominazione vino<br><b>${s.denominazione}</b></td><td>Annata<br><b>${s.annata}</b></td><td>Titolo alc.<br><b>${s.titolo}</b></td></tr>
+  </table>`;
+}
+
+function pdfTabellaPunti(s){
+  let h = `<tr><th style="text-align:left; width:34%;">OGNI PASSAGGIO VA VALUTATO IN RIFERIMENTO ALLA CATEGORIA DI APPARTENENZA DEL VINO</th><th>10</th><th>9</th><th>8</th><th>7</th><th>Scostamento</th></tr>`;
+  PUNTI.forEach(g => {
+    h += `<tr><td colspan="6" class="grp">${g.cat}</td></tr>`;
+    g.voci.forEach(([id,label,peso]) => {
+      const v = s[id];
+      let c10="",c9="",c8="",c7="",sc="";
+      if(v==="10") c10="✗"; else if(v==="9") c9="✗"; else if(v==="8") c8="✗";
+      else if(v==="7") c7="✗"; else sc = v || "";
+      h += `<tr><td>${label} <span class="pw">(peso ${String(peso).replace(".",",")})</span></td><td class="cx">${c10}</td><td class="cx">${c9}</td><td class="cx">${c8}</td><td class="cx">${c7}</td><td class="cx">${sc}</td></tr>`;
+    });
+  });
+  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="5">${s.punteggio} / 100</td></tr>`;
+  return h;
+}
+
+function descrittoriTesto(s){
+  if(!s.descrittori || !Object.keys(s.descrittori).length) return "—";
+  return Object.keys(s.descrittori).map(f => `${f}: ${s.descrittori[f].join(", ")}`).join("  ·  ");
+}
+
+function pdfSezione(titolo, target, s){
+  let h = `<div class="sez">${titolo}</div><table class="vals">`;
+  DESC[target].forEach(([id,l]) => {
+    const v = id === "descrittori" ? descrittoriTesto(s) : (s[id] || "—");
+    h += `<tr><td>${l}</td><td>${v}</td></tr>`;
+  });
+  if(s["note_"+target]) h += `<tr><td>Osservazioni</td><td>${s["note_"+target]}</td></tr>`;
+  h += `</table>`;
+  return h;
+}
+
+function pdfHTML(s){
+  return `
+  <div class="pdf-page">
+    <div class="pdf-title"><b>SCHEDA DI VALUTAZIONE A PUNTI<br>DEL VINO</b></div>
+    <div class="pdf-ais">Associazione Italiana Sommelier</div>
+    ${pdfInfo(s)}
+    <table class="punti">${pdfTabellaPunti(s)}</table>
+  </div>
+  <div class="pdf-page">
+    <div class="pdf-title"><b>SCHEDA ANALITICO-DESCRITTIVA<br>DEL VINO</b></div>
+    <div class="pdf-ais">Associazione Italiana Sommelier</div>
+    ${pdfInfo(s)}
+    ${pdfSezione("Esame visivo","visivo",s)}
+    ${pdfSezione("Esame olfattivo","olfattivo",s)}
+    ${pdfSezione("Esame gusto-olfattivo","gusto",s)}
+    ${pdfSezione("Considerazioni finali","finali",s)}
+  </div>`;
+}
+
+function salvaPDF(){
+  if(!valida()) return;
+  const s = raccogli();
+  const nome = (s.denominazione || "vino").replace(/[^\w\sàèéìòùÀÈÉÌÒÙ.-]/gi,"").trim().replace(/\s+/g,"_");
+  const html = pdfHTML(s);
+  if(typeof html2pdf !== "undefined"){
+    const el = document.createElement("div");
+    el.innerHTML = pdfCSS + html;
+    el.style.cssText = "position:fixed;left:-9999px;top:0;";
+    document.body.appendChild(el);
+    html2pdf().set({
+      margin: 0,
+      filename: `scheda_${nome}.pdf`,
+      image: {type:"jpeg", quality:0.96},
+      html2canvas: {scale:2, useCORS:true},
+      jsPDF: {unit:"mm", format:"a4", orientation:"portrait"},
+      pagebreak: {mode:["css","legacy"]}
+    }).from(el).save().then(() => el.remove()).catch(() => { el.remove(); alert("Errore nella generazione del PDF."); });
+  } else {
+    const w = window.open("", "_blank");
+    w.document.write("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Scheda AIS</title>" + pdfCSS + "</head><body>" + html + "</body></html>");
+    w.document.close();
+    setTimeout(() => w.print(), 500);
+  }
+}
+
+function azzera(){
+  if(!confirm("Azzerare tutta la scheda?")) return;
+  document.querySelectorAll("#nuova input, #nuova select, #nuova textarea").forEach(el => {
+    if(el.type === "file"){ el.value = ""; }
+    else if(el.tagName === "SELECT"){ el.selectedIndex = 0; }
+    else el.value = "";
+  });
+  document.getElementById("totale").textContent = "0";
+  document.getElementById("fotoPreview").style.display = "none";
+  fotoBase64 = "";
+  document.getElementById("puntiForm").querySelectorAll("select").forEach(s => s.selectedIndex = 0);
+  clearDesc();
+  calcola();
+}
+
+function aggiornaLista(){
+  const a = load();
+  const badge = document.getElementById("countBadge");
+  badge.style.display = a.length ? "inline-block" : "none";
+  badge.textContent = a.length;
+  const el = document.getElementById("listaSchede");
+  if(!a.length){ el.innerHTML = `<div class="empty">Nessuna scheda salvata.<br>Compila la scheda e tocca "Salva".</div>`; return; }
+  el.innerHTML = a.map(s => `
+    <div class="saved-item">
+      ${s.foto ? `<img src="${s.foto}">` : `<img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 72'><rect width='54' height='72' rx='8' fill='%23722f37'/><text x='27' y='44' font-size='26' text-anchor='middle' fill='white'>🍷</text></svg>">`}
+      <div class="info">
+        <b>${s.denominazione || "Senza nome"}</b>
+        <small>${[s.annata, s.tipologia].filter(Boolean).join(" · ") || "—"}</small><br>
+        <small>Punteggio: <b>${s.punteggio}/100</b>${s.prezzo ? " · € " + s.prezzo : ""}</small>
+      </div>
+      <button onclick="vedi(${s.id})" title="Apri">👁️</button>
+      <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
+    </div>`).join("");
+}
+
+function vedi(id){
+  const s = load().find(x => x.id === id);
+  if(!s) return;
+  let txt = `🍷 ${s.denominazione || "Vino"}\n`;
+  txt += `${[s.annata, s.tipologia, s.titolo ? "alc. " + s.titolo + "%" : "", s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}\n\n`;
+  txt += `PUNTEGGIO: ${s.punteggio}/100\n\n`;
+  PUNTI.forEach(g => {
+    txt += g.cat.toUpperCase() + "\n";
+    g.voci.forEach(([k,l,p]) => txt += `  ${l}: ${s[k] || "—"} (peso ${String(p).replace(".",",")})\n`);
+  });
+  txt += "\nDESCRIZIONE\n";
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([k,l]) => { if(s[k] && k !== "descrittori") txt += `  ${l}: ${s[k]}\n`; });
+    if(s["note_"+t]) txt += `  Note: ${s["note_"+t]}\n`;
+  });
+  if(s.descrittori && Object.keys(s.descrittori).length){
+    txt += "  Descrittori:\n";
+    Object.keys(s.descrittori).forEach(f => txt += `    ${f}: ${s.descrittori[f].join(", ")}\n`);
+  }
+  alert(txt);
+}
+
+function elimina(id){
+  if(!confirm("Eliminare questa scheda?")) return;
+  store(load().filter(x => x.id !== id));
+  aggiornaLista();
+}
+
+function cancellaTutto(){
+  if(!confirm("Eliminare TUTTE le schede salvate?")) return;
+  localStorage.removeItem(KEY);
+  aggiornaLista();
+}
+
+function esportaJSON(){
+  const a = load();
+  if(!a.length){ alert("Nessuna scheda da esportare."); return; }
+  const blob = new Blob([JSON.stringify(a, null, 2)], {type:"application/json"});
+  const u = URL.createObjectURL(blob);
+  const aEl = document.createElement("a");
+  aEl.href = u; aEl.download = "schede_ais.json"; aEl.click();
+  URL.revokeObjectURL(u);
+}
+
+/* ================= NAVIGAZIONE ================= */
+function showTab(id, btn){
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  btn.classList.add("active");
+  if(id === "scarica") aggiornaLista();
+}
+
+/* init */
+// Annata: dall'anno in corso fino al 1472 (vino di Strasburgo, il più antico mai degustato)
+const ANNO_CORRENTE = new Date().getFullYear();
+let optA = "";
+for(let y = ANNO_CORRENTE; y >= 1472; y--) optA += `<option>${y}</option>`;
+document.getElementById("annata").innerHTML += optA;
+// Titolo alcolico: da 0% (dealcolizzati) al 20% con mezzi gradi
+let optT = "";
+for(let t = 0; t <= 20.01; t += 0.5) optT += `<option>${t.toFixed(1).replace(".", ",")}%</option>`;
+document.getElementById("titolo").innerHTML += optT;
+
+document.getElementById("data").valueAsDate = new Date();
+document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
+calcola();
+aggiornaLista();
+</script>
+</body>
+</html>
