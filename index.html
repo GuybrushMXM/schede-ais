@@ -6,7 +6,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Schede AIS</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
   :root{
     --wine:#722f37; --wine-dark:#4a1d23; --bg:#f6f1ec; --card:#ffffff;
@@ -137,6 +136,23 @@
   .mbox h3{margin:0 0 10px; color:var(--wine); font-size:17px;}
   .mbox p{margin:0 0 14px; font-size:14px; line-height:1.6; white-space:pre-line;}
   .miss{outline:2px solid #c0392b !important; border-color:#c0392b !important; background:#fdf3f2 !important;}
+  .collhead{display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;}
+  .collhead h2{margin:0; border-bottom:none; padding-bottom:0;}
+  .tog{
+    flex:0 0 auto; width:32px; height:32px; border:1.5px solid var(--wine); border-radius:50%;
+    color:var(--wine); font-size:20px; font-weight:700; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .collbody{margin-top:14px;}
+  .pmodal{display:none; position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.55); padding:20px; align-items:flex-end; justify-content:center;}
+  .pmodal.open{display:flex;}
+  #printArea{display:none;}
+  @media print{
+    body{background:#fff;}
+    body > *:not(#printArea){display:none !important;}
+    #printArea{display:block !important;}
+    .pdf-page{page-break-after:always;}
+  }
 </style>
 </head>
 <body>
@@ -184,32 +200,42 @@
     <img id="fotoPreview" alt="Foto bottiglia">
   </div>
 
-  <div class="card">
-    <h2>Scheda analitico-descrittiva</h2>
+  <div class="card coll">
+    <div class="collhead" onclick="toggleSez('desc')">
+      <h2>Scheda analitico-descrittiva</h2>
+      <span class="tog" id="togDesc">＋</span>
+    </div>
+    <div class="collbody" id="bodyDesc" style="display:none;">
 
-    <div class="cat">Esame visivo</div>
-    <div id="visivoForm"></div>
+      <div class="cat">Esame visivo</div>
+      <div id="visivoForm"></div>
 
-    <div class="cat">Esame olfattivo</div>
-    <div id="olfattivoForm"></div>
+      <div class="cat">Esame olfattivo</div>
+      <div id="olfattivoForm"></div>
 
-    <div class="cat">Esame gusto-olfattivo</div>
-    <div id="gustoForm"></div>
+      <div class="cat">Esame gusto-olfattivo</div>
+      <div id="gustoForm"></div>
 
-    <div class="cat">Considerazioni finali</div>
-    <div id="finaliForm"></div>
+      <div class="cat">Considerazioni finali</div>
+      <div id="finaliForm"></div>
+
+      <button class="btn btn-soft" onclick="azzeraDesc()">Azzera scheda analitico-descrittiva</button>
+    </div>
   </div>
 
-  <div class="card">
-    <h2>Scheda di valutazione a punti</h2>
-    <div id="puntiForm"></div>
+  <div class="card coll">
+    <div class="collhead" onclick="toggleSez('punti')">
+      <h2>Scheda di valutazione a punti</h2>
+      <span class="tog" id="togPunti">＋</span>
+    </div>
+    <div class="collbody" id="bodyPunti" style="display:none;">
+      <div id="puntiForm"></div>
+      <div class="total"><span>PUNTEGGIO TOTALE</span><span id="totale">100</span></div>
+      <button class="btn btn-soft" onclick="azzeraPunti()">Azzera scheda valutazione a punti</button>
+    </div>
   </div>
-
-  <div class="total"><span>PUNTEGGIO TOTALE</span><span id="totale">100</span></div>
 
   <button class="btn btn-primary" onclick="salvaScheda()">💾 Salva scheda</button>
-  <button class="btn btn-soft" onclick="salvaPDF()">🧾 Salva in PDF</button>
-  <button class="btn btn-soft" onclick="azzera()">Azzera scheda</button>
 </div>
 
 <!-- ============ PAGINA STORICO ============ -->
@@ -217,6 +243,18 @@
   <div id="listaSchede"></div>
   <button class="btn btn-soft" onclick="esportaJSON()">⬇️ Esporta tutto (JSON)</button>
   <button class="btn btn-danger" onclick="cancellaTutto()">🗑 Cancella tutto</button>
+</div>
+
+<div id="printArea"></div>
+
+<div id="printModal" class="pmodal" onclick="if(event.target===this)closeStampa()">
+  <div class="mbox">
+    <h3>🖨️ Cosa vuoi stampare?</h3>
+    <button class="btn btn-soft" onclick="scegliStampa('punti')">Scheda di valutazione a punti</button>
+    <button class="btn btn-soft" onclick="scegliStampa('desc')">Scheda analitico-descrittiva</button>
+    <button class="btn btn-primary" onclick="scegliStampa('tutto')">Entrambe</button>
+    <button class="btn btn-danger" onclick="closeStampa()">Annulla</button>
+  </div>
 </div>
 
 <div id="infoModal" onclick="if(event.target===this)closeInfo()">
@@ -342,6 +380,19 @@ const SUBS = {
 };
 let descSel = {};
 let famCorrente = null;
+let puntiAperta = false, descAperta = false;
+
+function toggleSez(which){
+  if(which === "desc"){
+    descAperta = !descAperta;
+    document.getElementById("bodyDesc").style.display = descAperta ? "block" : "none";
+    document.getElementById("togDesc").textContent = descAperta ? "−" : "＋";
+  } else {
+    puntiAperta = !puntiAperta;
+    document.getElementById("bodyPunti").style.display = puntiAperta ? "block" : "none";
+    document.getElementById("togPunti").textContent = puntiAperta ? "−" : "＋";
+  }
+}
 
 /* ================= RENDER FORM ================= */
 function sel(id, lista, required){
@@ -570,7 +621,8 @@ function raccogli(){
     s["note_"+t] = document.getElementById("note_"+t).value;
   });
   s.descrittori = JSON.parse(JSON.stringify(descSel));
-  s.punteggio = document.getElementById("totale").textContent;
+  s.punteggio = puntiAperta ? document.getElementById("totale").textContent : "";
+  s.sezioni = {punti: puntiAperta, desc: descAperta};
   s.foto = fotoBase64;
   return s;
 }
@@ -586,12 +638,14 @@ function valida(){
     mancanti.push(label);
   };
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
-  PUNTI.forEach(g => g.voci.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value) segna(el, "Voto: " + l); }));
-  Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
-    if(id === "descrittori") return;
-    const el = document.getElementById(id);
-    if(el && !el.value) segna(el, l);
-  }));
+  if(puntiAperta)
+    PUNTI.forEach(g => g.voci.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value) segna(el, "Voto: " + l); }));
+  if(descAperta)
+    Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
+      if(id === "descrittori") return;
+      const el = document.getElementById(id);
+      if(el && !el.value) segna(el, l);
+    }));
   if(mancanti.length){
     alert("⚠️ Scheda incompleta — campi mancanti (" + mancanti.length + "):\n\n• " + mancanti.join("\n• "));
     primo.scrollIntoView({behavior:"smooth", block:"center"});
@@ -671,14 +725,18 @@ function pdfSezione(titolo, target, s){
   return h;
 }
 
-function pdfHTML(s){
+function pdfPaginaPunti(s){
   return `
   <div class="pdf-page">
     <div class="pdf-title"><b>SCHEDA DI VALUTAZIONE A PUNTI<br>DEL VINO</b></div>
     <div class="pdf-ais">Associazione Italiana Sommelier</div>
     ${pdfInfo(s)}
     <table class="punti">${pdfTabellaPunti(s)}</table>
-  </div>
+  </div>`;
+}
+
+function pdfPaginaDesc(s){
+  return `
   <div class="pdf-page">
     <div class="pdf-title"><b>SCHEDA ANALITICO-DESCRITTIVA<br>DEL VINO</b></div>
     <div class="pdf-ais">Associazione Italiana Sommelier</div>
@@ -690,44 +748,60 @@ function pdfHTML(s){
   </div>`;
 }
 
-function salvaPDF(){
-  if(!valida()) return;
-  const s = raccogli();
-  const nome = (s.denominazione || "vino").replace(/[^\w\sàèéìòùÀÈÉÌÒÙ.-]/gi,"").trim().replace(/\s+/g,"_");
-  const html = pdfHTML(s);
-  if(typeof html2pdf !== "undefined"){
-    const el = document.createElement("div");
-    el.innerHTML = pdfCSS + html;
-    el.style.cssText = "position:fixed;left:-9999px;top:0;";
-    document.body.appendChild(el);
-    html2pdf().set({
-      margin: 0,
-      filename: `scheda_${nome}.pdf`,
-      image: {type:"jpeg", quality:0.96},
-      html2canvas: {scale:2, useCORS:true},
-      jsPDF: {unit:"mm", format:"a4", orientation:"portrait"},
-      pagebreak: {mode:["css","legacy"]}
-    }).from(el).save().then(() => el.remove()).catch(() => { el.remove(); alert("Errore nella generazione del PDF."); });
+/* ================= STAMPA DALLO STORICO ================= */
+let stampaId = null;
+
+function stampa(id){
+  const s = load().find(x => x.id === id);
+  if(!s) return;
+  let haPunti, haDesc;
+  if(s.sezioni){
+    haPunti = !!s.sezioni.punti;
+    haDesc = !!s.sezioni.desc;
   } else {
-    const w = window.open("", "_blank");
-    w.document.write("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Scheda AIS</title>" + pdfCSS + "</head><body>" + html + "</body></html>");
-    w.document.close();
-    setTimeout(() => w.print(), 500);
+    // schede salvate con versioni precedenti: deduco dai dati presenti
+    haPunti = !!s.aspetto;
+    haDesc = !!(s.limpidezza || s.dolcezza);
+  }
+  if(haPunti && haDesc){
+    stampaId = id;
+    document.getElementById("printModal").classList.add("open");
+  } else {
+    eseguiStampa(s, haPunti ? "punti" : "desc");
   }
 }
 
-function azzera(){
-  if(!confirm("Azzerare tutta la scheda?")) return;
-  document.querySelectorAll("#nuova input, #nuova select, #nuova textarea").forEach(el => {
-    if(el.type === "file"){ el.value = ""; }
-    else if(el.tagName === "SELECT"){ el.selectedIndex = 0; }
-    else el.value = "";
+function scegliStampa(tipo){
+  document.getElementById("printModal").classList.remove("open");
+  const s = load().find(x => x.id === stampaId);
+  if(s) eseguiStampa(s, tipo);
+}
+
+function closeStampa(){
+  document.getElementById("printModal").classList.remove("open");
+}
+
+function eseguiStampa(s, tipo){
+  const area = document.getElementById("printArea");
+  let html = "";
+  if(tipo !== "desc") html += pdfPaginaPunti(s);
+  if(tipo !== "punti") html += pdfPaginaDesc(s);
+  area.innerHTML = pdfCSS + html;
+  setTimeout(() => window.print(), 400);
+}
+
+function azzeraDesc(){
+  if(!confirm("Azzerare la scheda analitico-descrittiva?")) return;
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([id]) => { const el = document.getElementById(id); if(el) el.selectedIndex = 0; });
+    document.getElementById("note_"+t).value = "";
   });
-  document.getElementById("totale").textContent = "0";
-  document.getElementById("fotoPreview").style.display = "none";
-  fotoBase64 = "";
-  document.getElementById("puntiForm").querySelectorAll("select").forEach(s => s.selectedIndex = 0);
   clearDesc();
+}
+
+function azzeraPunti(){
+  if(!confirm("Azzerare la scheda di valutazione a punti?")) return;
+  document.getElementById("puntiForm").querySelectorAll("select").forEach(s => s.selectedIndex = 0);
   calcola();
 }
 
@@ -747,6 +821,7 @@ function aggiornaLista(){
         <small>Punteggio: <b>${s.punteggio}/100</b>${s.prezzo ? " · € " + s.prezzo : ""}</small>
       </div>
       <button onclick="vedi(${s.id})" title="Apri">👁️</button>
+      <button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>
       <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
     </div>`).join("");
 }
