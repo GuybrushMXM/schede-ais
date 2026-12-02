@@ -116,18 +116,18 @@
   .subblock{padding:12px; background:#faf6f1; border:1px solid var(--line); border-radius:12px; margin-bottom:8px;}
   .subblock .lblrow{margin-top:0;}
   .chips{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;}
-  .subchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .subchips{display:flex; flex-wrap:nowrap; gap:4px; margin-top:6px; overflow-x:auto;}
   .subchip{
-    flex:1 1 auto; padding:7px 6px; border:1px solid var(--line); border-radius:16px;
-    background:#fff; font-size:12.5px; font-weight:600; color:var(--text); cursor:pointer;
-    text-align:center; white-space:nowrap;
+    flex:1 0 auto; min-width:0; padding:7px 3px; border:1px solid var(--line); border-radius:12px;
+    background:#fff; font-size:clamp(10px, 3vw, 12.5px); font-weight:600; color:var(--text); cursor:pointer;
+    text-align:center; white-space:normal; line-height:1.25; overflow-wrap:break-word;
   }
   .subchip.on{background:var(--wine); color:#fff; border-color:var(--wine);}
-  .btnrow{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .btnrow{display:flex; flex-wrap:nowrap; gap:4px; margin-top:6px;}
   .optbtn{
-    flex:1 1 auto; padding:8px 6px; border:1.5px solid var(--line); border-radius:16px;
-    background:#fdfbf9; font-size:13px; font-weight:600; color:var(--text); cursor:pointer;
-    text-align:center; white-space:nowrap;
+    flex:1 1 0; min-width:0; padding:8px 3px; border:1.5px solid var(--line); border-radius:12px;
+    background:#fdfbf9; font-size:clamp(10px, 3.2vw, 13px); font-weight:600; color:var(--text); cursor:pointer;
+    text-align:center; white-space:normal; line-height:1.25; overflow-wrap:break-word;
   }
   .optbtn.on{background:var(--wine); color:#fff; border-color:var(--wine);}
   .btnrow.miss{outline:2px solid #c0392b; border-radius:10px; background:#fdf3f2;}
@@ -933,10 +933,10 @@ const pdfCSS = `<style>
   table.punti, table.vals{width:100%; border-collapse:collapse;}
   table.punti th, table.punti td{border:1px solid #333; padding:1.6mm 2mm; font-size:10px;}
   table.punti th{background:#efe9e1; text-align:center;}
-  td.grp{font-weight:bold; background:#d9d9d9; text-transform:uppercase; font-size:11px; letter-spacing:.5px;}
+  td.grp{font-weight:bold; background:#7f7f7f; color:#fff; text-transform:uppercase; font-size:11px; letter-spacing:.5px;}
   td.cx{text-align:center; font-weight:bold; font-size:11px;}
   .pw{color:#555; font-size:8.5px;}
-  tr.totrow td{font-weight:bold; font-size:12px; background:#efe9e1;}
+  tr.totrow td{font-weight:bold; font-size:12px; background:#7f7f7f; color:#fff;}
   .sez{font-weight:bold; text-transform:uppercase; letter-spacing:1.5px; margin:4mm 0 1.5mm; border-bottom:1.5px solid #333; padding-bottom:1mm; font-size:11px;}
   table.sezt{width:100%; border-collapse:collapse; margin-bottom:2mm;}
   td.vert{
@@ -981,14 +981,14 @@ function descrittoriTesto(s){
 }
 
 function pdfSezione(titolo, target, s){
-  const vals = [];
+  let rows = "";
   DESC[target].forEach(([id,l]) => {
     const v = id === "descrittori" ? descrittoriTesto(s) : (s[id] || "");
-    if(v && v !== "—") vals.push(v);
+    if(!v || v === "—") return;
+    rows += `<tr><td>${l}</td><td>${v}</td></tr>`;
   });
-  if(s["note_"+target]) vals.push(s["note_"+target]);
-  if(!vals.length) return "";
-  return `<div class="sezvals">${vals.join(", ")}</div>`;
+  rows += `<tr><td>Osservazioni</td><td>${s["note_"+target] || ""}</td></tr>`;
+  return `<div class="sez">${titolo}</div><table class="vals">${rows}</table>`;
 }
 
 function pdfPaginaPunti(s){
@@ -1047,7 +1047,7 @@ function eseguiStampa(s, tipo){
   if(tipo !== "punti") html += pdfPaginaDesc(s);
   area.innerHTML = pdfCSS + html;
   const nomeScheda = tipo === "punti" ? "Valutazione a punti" : tipo === "desc" ? "Analitico-descrittiva" : "Valutazione a punti + Analitico-descrittiva";
-  document.title = [s.denominazione, s.annata, s.campione ? "Campione n. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
+  document.title = [s.denominazione, s.annata, s.campione ? "camp. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
   setTimeout(() => window.print(), 400);
   setTimeout(() => { document.title = "Schede AIS"; }, 2000);
 }
