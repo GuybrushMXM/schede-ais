@@ -175,7 +175,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.1</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v0.2</span></h1>
   <p>Valutazione a punti &amp; analitico-descrittiva</p>
 </header>
 
@@ -857,7 +857,13 @@ const pdfCSS = `<style>
   .pw{color:#555; font-size:8.5px;}
   tr.totrow td{font-weight:bold; font-size:12px; background:#efe9e1;}
   .sez{font-weight:bold; text-transform:uppercase; letter-spacing:1.5px; margin:4mm 0 1.5mm; border-bottom:1.5px solid #333; padding-bottom:1mm; font-size:11px;}
-  table.vals{margin-bottom:1mm;}
+  table.sezt{width:100%; border-collapse:collapse; margin-bottom:2mm;}
+  td.vert{
+    width:8mm; border:1px solid #333; background:#faf7f3; vertical-align:middle;
+    writing-mode:vertical-rl; transform:rotate(180deg);
+    font-weight:bold; text-transform:uppercase; letter-spacing:1.5px; font-size:10px; text-align:center;
+  }
+  table.vals{margin-bottom:0;}
   table.vals td{border:1px solid #666; padding:1.6mm 2.5mm; font-size:10px; vertical-align:top;}
   table.vals td:first-child{width:32%; font-weight:bold; background:#faf7f3;}
 </style>`;
@@ -871,15 +877,15 @@ function pdfInfo(s){
 }
 
 function pdfTabellaPunti(s){
-  let h = `<tr><th style="text-align:left; width:34%;">OGNI PASSAGGIO VA VALUTATO IN RIFERIMENTO ALLA CATEGORIA DI APPARTENENZA DEL VINO</th><th>10</th><th>9</th><th>8</th><th>7</th><th>Scostamento</th></tr>`;
+  let h = `<tr><th style="text-align:left; width:34%;">OGNI PASSAGGIO VA VALUTATO IN RIFERIMENTO ALLA CATEGORIA DI APPARTENENZA DEL VINO</th><th>10</th><th>9</th><th>8</th><th>7</th><th>Peso</th></tr>`;
   PUNTI.forEach(g => {
     h += `<tr><td colspan="6" class="grp">${g.cat}</td></tr>`;
     g.voci.forEach(([id,label,peso]) => {
       const v = s[id];
-      let c10="",c9="",c8="",c7="",sc="";
+      let c10="",c9="",c8="",c7="";
       if(v==="10") c10="✗"; else if(v==="9") c9="✗"; else if(v==="8") c8="✗";
-      else if(v==="7") c7="✗"; else sc = v || "";
-      h += `<tr><td>${label} <span class="pw">(peso ${String(peso).replace(".",",")})</span></td><td class="cx">${c10}</td><td class="cx">${c9}</td><td class="cx">${c8}</td><td class="cx">${c7}</td><td class="cx">${sc}</td></tr>`;
+      else if(v==="7") c7="✗";
+      h += `<tr><td>${label}</td><td class="cx">${c10}</td><td class="cx">${c9}</td><td class="cx">${c8}</td><td class="cx">${c7}</td><td class="cx">${String(peso).replace(".",",")}</td></tr>`;
     });
   });
   h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="5">${s.punteggio} / 100</td></tr>`;
@@ -892,14 +898,15 @@ function descrittoriTesto(s){
 }
 
 function pdfSezione(titolo, target, s){
-  let h = `<div class="sez">${titolo}</div><table class="vals">`;
+  let rows = "";
   DESC[target].forEach(([id,l]) => {
-    const v = id === "descrittori" ? descrittoriTesto(s) : (s[id] || "—");
-    h += `<tr><td>${l}</td><td>${v}</td></tr>`;
+    const v = id === "descrittori" ? descrittoriTesto(s) : (s[id] || "");
+    if(!v || v === "—") return;
+    rows += `<tr><td>${l}</td><td>${v}</td></tr>`;
   });
-  if(s["note_"+target]) h += `<tr><td>Osservazioni</td><td>${s["note_"+target]}</td></tr>`;
-  h += `</table>`;
-  return h;
+  if(s["note_"+target]) rows += `<tr><td>Osservazioni</td><td>${s["note_"+target]}</td></tr>`;
+  if(!rows) rows = `<tr><td colspan="2" style="color:#999;">—</td></tr>`;
+  return `<table class="sezt"><tr><td class="vert">${titolo}</td><td><table class="vals">${rows}</table></td></tr></table>`;
 }
 
 function pdfPaginaPunti(s){
