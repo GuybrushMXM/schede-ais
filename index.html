@@ -170,7 +170,7 @@
   #printArea{display:none;}
   @media print{
     @page{size:A4 portrait; margin:0;}
-    body{background:#fff;}
+    body{background:#fff; margin:0;}
     body > *:not(#printArea){display:none !important;}
     #printArea{display:block !important;}
     .pdf-page{page-break-after:always;}
@@ -184,7 +184,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.3</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v0.4</span></h1>
   <p>Valutazione a punti &amp; analitico-descrittiva</p>
 </header>
 
@@ -527,7 +527,7 @@ function converti(id){
     const b = document.createElement("button");
     b.type = "button";
     b.className = "optbtn";
-    b.textContent = v;
+    b.textContent = abbr(v);
     b.dataset.v = v;
     b.onclick = () => scegli(id, v);
     w.appendChild(b);
@@ -550,6 +550,10 @@ function scegli(id, v){
   }
   hid.classList.remove("miss");
   if(id === "tipologia") aggiornaVisibilita();
+}
+
+function abbr(v){
+  return v.replace(/^Moderatamente /, "mod. ").replace(/^Mediamente /, "med. ");
 }
 
 function sincronizzaBottoni(){
@@ -605,7 +609,7 @@ function selectFam(btn){
   blk.innerHTML = `
     <div class="lblrow"><label>Sotto-descrittori · ${fam} (facoltativi)</label></div>
     <div class="subchips" id="subchips_${k}">
-      ${(SUBS[fam] || []).map(s => `<button type="button" class="subchip" onclick="toggleSub('${fam}','${s}')">${s}</button>`).join("")}
+      ${(SUBS[fam] || []).map(s => `<button type="button" class="subchip" data-v="${s}" onclick="toggleSub('${fam}','${s}')">${abbr(s)}</button>`).join("")}
     </div>
     <div style="display:flex;gap:6px;margin-top:8px;">
       <input id="subNew_${k}" placeholder="Altro sotto-descrittore…" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustom('${fam}');}">
@@ -647,7 +651,7 @@ function renderChips(fam){
     `<span class="chip">${s} <b onclick="removeSub('${fam}',${i})">×</b></span>`).join("");
   const sc = document.getElementById("subchips_" + k);
   if(sc) sc.querySelectorAll(".subchip").forEach(c =>
-    c.classList.toggle("on", (descSel[fam] || []).indexOf(c.textContent) >= 0));
+    c.classList.toggle("on", (descSel[fam] || []).indexOf(c.dataset.v) >= 0));
 }
 
 function clearDesc(){
@@ -933,10 +937,10 @@ const pdfCSS = `<style>
   table.punti, table.vals{width:100%; border-collapse:collapse;}
   table.punti th, table.punti td{border:1px solid #333; padding:1.6mm 2mm; font-size:10px;}
   table.punti th{background:#efe9e1; text-align:center;}
-  td.grp{font-weight:bold; background:#7f7f7f; color:#fff; text-transform:uppercase; font-size:11px; letter-spacing:.5px;}
+  td.grp{font-weight:bold; background:#7f7f7f; color:#fff; text-transform:uppercase; font-size:11px; letter-spacing:.5px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
   td.cx{text-align:center; font-weight:bold; font-size:11px;}
   .pw{color:#555; font-size:8.5px;}
-  tr.totrow td{font-weight:bold; font-size:12px; background:#7f7f7f; color:#fff;}
+  tr.totrow td{font-weight:bold; font-size:12px; background:#7f7f7f; color:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
   .sez{font-weight:bold; text-transform:uppercase; letter-spacing:1.5px; margin:4mm 0 1.5mm; border-bottom:1.5px solid #333; padding-bottom:1mm; font-size:11px;}
   table.sezt{width:100%; border-collapse:collapse; margin-bottom:2mm;}
   td.vert{
