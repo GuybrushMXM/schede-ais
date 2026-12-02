@@ -474,7 +474,7 @@ function wrapField(id){
   wrap.appendChild(el);
 }
 
-["coloreB","coloreR","coloreRo","efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(wrapField);
+["coloreB","coloreR","coloreRo","consistenza","efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(wrapField);
 aggiornaVisibilita();
 
 function setVis(id, show){
@@ -500,6 +500,7 @@ function aggiornaVisibilita(){
     setVis(id, show);
   });
   const friz = !!t && (t.indexOf("frizzante") >= 0 || t.indexOf("Spumante") >= 0);
+  setVis("consistenza", !friz);
   ["efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(id => setVis(id, friz));
 }
 
@@ -745,11 +746,23 @@ function salvaScheda(){
   if(!valida()) return;
   const s = raccogli();
   if(editingId){
-    s.id = editingId;
-    store(load().map(x => x.id === editingId ? s : x));
-    exitEdit();
-    aggiornaLista();
-    alert("Scheda aggiornata ✔");
+    const old = load().find(x => x.id === editingId);
+    const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"];
+    const cambiati = old && CAMPI_GENERALI.filter(k => (old[k] || "") !== (s[k] || ""));
+    if(cambiati && cambiati.length){
+      // dati generali modificati: è un vino diverso → nuova scheda, la precedente resta intatta
+      const a = load(); a.unshift(s); store(a);
+      exitEdit();
+      aggiornaLista();
+      alert("Dati generali modificati (" + cambiati.join(", ") + "): salvata come NUOVA scheda ✔");
+    } else {
+      s.id = editingId;
+      s.salvata = old ? old.salvata : s.salvata;  // data e ora originali restano
+      store(load().map(x => x.id === editingId ? s : x));
+      exitEdit();
+      aggiornaLista();
+      alert("Scheda aggiornata ✔");
+    }
   } else {
     const a = load(); a.unshift(s); store(a);
     aggiornaLista();
