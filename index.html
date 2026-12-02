@@ -195,7 +195,7 @@
       <div><label>Data</label><input id="data" type="date"></div>
       <div><label>Ora</label><input id="ora" type="time"></div>
       <div><label>Tipologia vino</label>
-        <select id="tipologia"><option value="">—</option>
+        <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
           <option>Bianco fermo</option><option>Bianco frizzante</option><option>Spumante bianco</option>
           <option>Rosso fermo</option><option>Rosso frizzante</option><option>Spumante rosso</option>
           <option>Rosato</option><option>Rosato spumante</option>
@@ -462,6 +462,47 @@ renderDesc("olfattivo", DESC.olfattivo);
 renderDesc("gusto", DESC.gusto);
 renderDesc("finali", DESC.finali);
 
+/* ================= CAMPI CONDIZIONALI ================= */
+function wrapField(id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const lbl = el.previousElementSibling;
+  const wrap = document.createElement("div");
+  wrap.id = "wrap_" + id;
+  if(lbl && lbl.classList.contains("lblrow")) el.parentNode.insertBefore(wrap, lbl);
+  if(lbl && lbl.classList.contains("lblrow")) wrap.appendChild(lbl);
+  wrap.appendChild(el);
+}
+
+["coloreB","coloreR","coloreRo","efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(wrapField);
+aggiornaVisibilita();
+
+function setVis(id, show){
+  const w = document.getElementById("wrap_" + id);
+  if(!w) return;
+  w.style.display = show ? "" : "none";
+  if(!show){
+    const el = document.getElementById(id);
+    if(el){ el.selectedIndex = 0; el.classList.remove("miss"); }
+  }
+}
+
+function aggiornaVisibilita(){
+  const t = document.getElementById("tipologia").value;
+  const mapColore = {
+    coloreB: ["Bianco fermo","Bianco frizzante","Spumante bianco"],
+    coloreR: ["Rosato","Rosato spumante"],
+    coloreRo: ["Rosso fermo","Rosso frizzante","Spumante rosso"]
+  };
+  const multi = (t === "Vino dolce / passito" || t === "Liquoroso");
+  ["coloreB","coloreR","coloreRo"].forEach(id => {
+    const show = !t || multi || mapColore[id].indexOf(t) >= 0;
+    setVis(id, show);
+  });
+  const friz = !!t && (t.indexOf("frizzante") >= 0 || t.indexOf("Spumante") >= 0);
+  ["efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(id => setVis(id, friz));
+}
+
 /* ================= DESCRITTORI (griglia + sotto-descrittori) ================= */
 function famKey(f){ return f.replace(/[^a-z0-9]/gi, ""); }
 
@@ -631,9 +672,9 @@ const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
 const store = a => localStorage.setItem(KEY, JSON.stringify(a));
 
 const REQ = [
-  ["degustatore","Degustatore"],["luogo","Luogo"],["data","Data"],["ora","Ora"],
-  ["tipologia","Tipologia vino"],["campione","Campione n."],["denominazione","Denominazione vino"],
-  ["annata","Annata"],["titolo","Titolo alc. %"],["prezzo","Prezzo"]
+  ["degustatore","Degustatore"],["data","Data"],["ora","Ora"],
+  ["tipologia","Tipologia vino"],["denominazione","Denominazione vino"],
+  ["annata","Annata"],["titolo","Titolo alc. %"]
 ];
 
 function raccogli(){
@@ -658,7 +699,7 @@ function sezioneCompilata(tipo){
   return Object.keys(DESC).some(t => DESC[t].some(([id]) => {
     if(id === "descrittori") return false;
     const el = document.getElementById(id);
-    return el && !!el.value;
+    return el && el.offsetParent !== null && !!el.value;
   }));
 }
 
@@ -677,12 +718,19 @@ function valida(){
     PUNTI.forEach(g => g.voci.forEach(([id,l]) => {
       if(!document.getElementById(id).value) segna(document.getElementById("row_" + id), "Voto: " + l);
     }));
-  if(sezioneCompilata("desc"))
+  if(sezioneCompilata("desc")){
+    const cols = ["coloreB","coloreR","coloreRo"].map(id => document.getElementById(id));
+    const nCol = cols.filter(el => el.value).length;
+    if(nCol === 0) cols.forEach(el => segna(el, "Colore (compilane una: bianchi, rosé o rossi)"));
+    else if(nCol > 1) cols.forEach(el => segna(el, "Colore: compila una sola tra bianchi, rosé e rossi"));
     Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
       if(id === "descrittori") return;
+      if(id === "coloreB" || id === "coloreR" || id === "coloreRo") return;
       const el = document.getElementById(id);
-      if(el && !el.value) segna(el, l);
+      if(!el || el.offsetParent === null) return;
+      if(!el.value) segna(el, l);
     }));
+  }
   if(mancanti.length){
     alert("⚠️ Scheda incompleta — campi mancanti (" + mancanti.length + "):\n\n• " + mancanti.join("\n• "));
     primo.scrollIntoView({behavior:"smooth", block:"center"});
@@ -729,6 +777,7 @@ function carica(id){
     const el = document.getElementById(k);
     if(el) el.value = s[k] || "";
   });
+  aggiornaVisibilita();
   PUNTI.forEach(g => g.voci.forEach(([vid]) => {
     const hid = document.getElementById(vid);
     hid.value = s[vid] || "";
@@ -920,6 +969,7 @@ function azzeraTutto(){
   fotoBase64 = "";
   azzeraPunti(true);
   clearDesc();
+  aggiornaVisibilita();
   calcola();
 }
 
