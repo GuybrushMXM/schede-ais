@@ -118,10 +118,19 @@
   .chips{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;}
   .subchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
   .subchip{
-    padding:7px 12px; border:1px solid var(--line); border-radius:16px;
+    flex:1 1 auto; padding:7px 6px; border:1px solid var(--line); border-radius:16px;
     background:#fff; font-size:12.5px; font-weight:600; color:var(--text); cursor:pointer;
+    text-align:center; white-space:nowrap;
   }
   .subchip.on{background:var(--wine); color:#fff; border-color:var(--wine);}
+  .btnrow{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .optbtn{
+    flex:1 1 auto; padding:8px 6px; border:1.5px solid var(--line); border-radius:16px;
+    background:#fdfbf9; font-size:13px; font-weight:600; color:var(--text); cursor:pointer;
+    text-align:center; white-space:nowrap;
+  }
+  .optbtn.on{background:var(--wine); color:#fff; border-color:var(--wine);}
+  .btnrow.miss{outline:2px solid #c0392b; border-radius:10px; background:#fdf3f2;}
   .chip{
     background:#f3e8d8; color:var(--wine-dark); border-radius:16px;
     padding:5px 12px; font-size:13px; font-weight:600;
@@ -175,7 +184,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.2</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v0.3</span></h1>
   <p>Valutazione a punti &amp; analitico-descrittiva</p>
 </header>
 
@@ -201,9 +210,9 @@
       <div><label>Ora</label><input id="ora" type="time"></div>
       <div><label>Tipologia vino</label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
-          <option>Bianco fermo</option><option>Bianco frizzante</option><option>Spumante bianco</option>
-          <option>Rosso fermo</option><option>Rosso frizzante</option><option>Spumante rosso</option>
-          <option>Rosato</option><option>Rosato spumante</option>
+          <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
+          <option>Rosso frizzante</option><option>Bianco frizzante</option><option>Rosato frizzante</option>
+          <option>Spumante bianco</option><option>Spumante rosso</option><option>Spumante rosato</option>
           <option>Vino dolce / passito</option><option>Liquoroso</option>
         </select>
       </div>
@@ -311,7 +320,7 @@ const PUNTI = [
 const LISTE = {
   /* Esame visivo */
   limpidezza: ["Velato","Abbastanza limpido","Limpido","Cristallino","Brillante"],
-  coloreBianchi: ["Verdolino","Paglierino","Dorato","Ambrato"],
+  coloreBianchi: ["Verdolino","Paglierino","Dorato","Ambrato","Mogano"],
   coloreRose: ["Fiore di pesco","Ramato","Salmone","Corallo","Peonia"],
   coloreRossi: ["Amaranto","Rubino","Carminio","Granato","Aranciato"],
   consistenza: ["Scorrevole","Consistente","Viscoso"],
@@ -488,25 +497,91 @@ function setVis(id, show){
   w.style.display = show ? "" : "none";
   if(!show){
     const el = document.getElementById(id);
-    if(el){ el.selectedIndex = 0; el.classList.remove("miss"); }
+    if(el){
+      el.classList.remove("miss");
+      if(el.type === "hidden"){
+        el.value = "";
+        const bw = document.getElementById("btns_" + id);
+        if(bw) bw.querySelectorAll(".optbtn.on").forEach(b => b.classList.remove("on"));
+      } else el.selectedIndex = 0;
+    }
   }
+}
+
+function campoVisibile(el){
+  if(el.type === "hidden"){
+    const c = document.getElementById("btns_" + el.id) || document.getElementById("wrap_" + el.id) || document.getElementById("row_" + el.id);
+    return c ? c.offsetParent !== null : false;
+  }
+  return el.offsetParent !== null;
+}
+
+function converti(id){
+  const sel = document.getElementById(id);
+  if(!sel || !sel.options) return;
+  const vals = [...sel.options].map(o => o.text).filter(t => t && t !== "—");
+  const w = document.createElement("div");
+  w.className = "btnrow";
+  w.id = "btns_" + id;
+  vals.forEach(v => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "optbtn";
+    b.textContent = v;
+    b.dataset.v = v;
+    b.onclick = () => scegli(id, v);
+    w.appendChild(b);
+  });
+  const hid = document.createElement("input");
+  hid.type = "hidden";
+  hid.id = id;
+  sel.parentNode.insertBefore(w, sel);
+  sel.parentNode.replaceChild(hid, sel);
+}
+
+function scegli(id, v){
+  const hid = document.getElementById(id);
+  if(!hid) return;
+  hid.value = (hid.value === v) ? "" : v;
+  const w = document.getElementById("btns_" + id);
+  if(w){
+    w.querySelectorAll(".optbtn").forEach(b => b.classList.toggle("on", b.dataset.v === hid.value));
+    w.classList.remove("miss");
+  }
+  hid.classList.remove("miss");
+  if(id === "tipologia") aggiornaVisibilita();
+}
+
+function sincronizzaBottoni(){
+  document.querySelectorAll("input[type=hidden]").forEach(h => {
+    if(!h.id) return;
+    document.querySelectorAll("#btns_" + h.id + " .optbtn").forEach(b =>
+      b.classList.toggle("on", b.dataset.v === h.value && h.value !== ""));
+  });
 }
 
 function aggiornaVisibilita(){
   const t = document.getElementById("tipologia").value;
-  const mapColore = {
-    coloreB: ["Bianco fermo","Bianco frizzante","Spumante bianco"],
-    coloreR: ["Rosato","Rosato spumante"],
-    coloreRo: ["Rosso fermo","Rosso frizzante","Spumante rosso"]
+  const MAPPA = {
+    "Rosso fermo":          {colore:["coloreRo"], friz:false},
+    "Bianco fermo":         {colore:["coloreB"], friz:false},
+    "Rosato fermo":         {colore:["coloreR"], friz:false},
+    "Rosso frizzante":      {colore:["coloreRo"], friz:true},
+    "Bianco frizzante":     {colore:["coloreB"], friz:true},
+    "Rosato frizzante":     {colore:["coloreR"], friz:true},
+    "Spumante bianco":      {colore:["coloreB"], friz:true},
+    "Spumante rosso":       {colore:["coloreRo"], friz:true},
+    "Spumante rosato":      {colore:["coloreR"], friz:true},
+    "Vino dolce / passito": {colore:["coloreB","coloreR","coloreRo"], friz:false},
+    "Liquoroso":            {colore:["coloreB","coloreR","coloreRo"], friz:false},
+    // alias per schede salvate con versioni precedenti
+    "Rosato":               {colore:["coloreR"], friz:false},
+    "Rosato spumante":      {colore:["coloreR"], friz:true}
   };
-  const multi = (t === "Vino dolce / passito" || t === "Liquoroso");
-  ["coloreB","coloreR","coloreRo"].forEach(id => {
-    const show = !t || multi || mapColore[id].indexOf(t) >= 0;
-    setVis(id, show);
-  });
-  const friz = !!t && (t.indexOf("frizzante") >= 0 || t.indexOf("Spumante") >= 0);
-  setVis("consistenza", !friz);
-  ["efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(id => setVis(id, friz));
+  const conf = MAPPA[t];
+  ["coloreB","coloreR","coloreRo"].forEach(id => setVis(id, !!conf && conf.colore.indexOf(id) >= 0));
+  setVis("consistenza", !!conf && !conf.friz);
+  ["efNumero","efVelocita","efGrana","efPersistenza","effGusto"].forEach(id => setVis(id, !!conf && conf.friz));
 }
 
 /* ================= DESCRITTORI (griglia + sotto-descrittori) ================= */
@@ -707,7 +782,7 @@ function sezioneCompilata(tipo){
   return Object.keys(DESC).some(t => DESC[t].some(([id]) => {
     if(id === "descrittori") return false;
     const el = document.getElementById(id);
-    return el && el.offsetParent !== null && !!el.value;
+    return el && campoVisibile(el) && !!el.value;
   }));
 }
 
@@ -716,9 +791,14 @@ function valida(){
   let primo = null;
   const segna = (el, label) => {
     el.classList.add("miss");
+    const w = document.getElementById("btns_" + el.id);
+    if(w){
+      w.classList.add("miss");
+      w.addEventListener("click", () => { el.classList.remove("miss"); w.classList.remove("miss"); }, {once:true});
+    }
     el.addEventListener("input", () => el.classList.remove("miss"), {once:true});
     el.addEventListener("change", () => el.classList.remove("miss"), {once:true});
-    if(!primo) primo = el;
+    if(!primo) primo = (w && w.offsetParent !== null) ? w : el;
     mancanti.push(label);
   };
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
@@ -735,7 +815,7 @@ function valida(){
       if(id === "descrittori") return;
       if(id === "coloreB" || id === "coloreR" || id === "coloreRo") return;
       const el = document.getElementById(id);
-      if(!el || el.offsetParent === null) return;
+      if(!el || !campoVisibile(el)) return;
       if(!el.value) segna(el, l);
     }));
   }
@@ -830,6 +910,7 @@ function carica(id){
   const img = document.getElementById("fotoPreview");
   if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
   else img.style.display = "none";
+  sincronizzaBottoni();
   if(!puntiAperta) toggleSez("punti");
   if(!descAperta) toggleSez("desc");
   document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
@@ -852,7 +933,7 @@ const pdfCSS = `<style>
   table.punti, table.vals{width:100%; border-collapse:collapse;}
   table.punti th, table.punti td{border:1px solid #333; padding:1.6mm 2mm; font-size:10px;}
   table.punti th{background:#efe9e1; text-align:center;}
-  td.grp{font-weight:bold; background:#f7f3ee;}
+  td.grp{font-weight:bold; background:#d9d9d9; text-transform:uppercase; font-size:11px; letter-spacing:.5px;}
   td.cx{text-align:center; font-weight:bold; font-size:11px;}
   .pw{color:#555; font-size:8.5px;}
   tr.totrow td{font-weight:bold; font-size:12px; background:#efe9e1;}
@@ -864,6 +945,7 @@ const pdfCSS = `<style>
     font-weight:bold; text-transform:uppercase; letter-spacing:1.5px; font-size:10px; text-align:center;
   }
   table.vals{margin-bottom:0;}
+  .sezvals{border:1px solid #666; padding:2mm 2.5mm; margin-bottom:2mm; font-size:10.5px; line-height:1.7;}
   table.vals td{border:1px solid #666; padding:1.6mm 2.5mm; font-size:10px; vertical-align:top;}
   table.vals td:first-child{width:32%; font-weight:bold; background:#faf7f3;}
 </style>`;
@@ -888,7 +970,8 @@ function pdfTabellaPunti(s){
       h += `<tr><td>${label}</td><td class="cx">${c10}</td><td class="cx">${c9}</td><td class="cx">${c8}</td><td class="cx">${c7}</td><td class="cx">${String(peso).replace(".",",")}</td></tr>`;
     });
   });
-  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="5">${s.punteggio} / 100</td></tr>`;
+  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="4"></td><td style="text-align:right; font-size:13px;">${s.punteggio}</td></tr>`;
+  h += `<tr><td class="grp">VALORE A COLONNA PIENA (SOLO PER IL CALCOLO RAPIDO)</td><td class="cx">100</td><td class="cx">90</td><td class="cx">80</td><td class="cx">70</td><td></td></tr>`;
   return h;
 }
 
@@ -898,15 +981,14 @@ function descrittoriTesto(s){
 }
 
 function pdfSezione(titolo, target, s){
-  let rows = "";
+  const vals = [];
   DESC[target].forEach(([id,l]) => {
     const v = id === "descrittori" ? descrittoriTesto(s) : (s[id] || "");
-    if(!v || v === "—") return;
-    rows += `<tr><td>${l}</td><td>${v}</td></tr>`;
+    if(v && v !== "—") vals.push(v);
   });
-  if(s["note_"+target]) rows += `<tr><td>Osservazioni</td><td>${s["note_"+target]}</td></tr>`;
-  if(!rows) rows = `<tr><td colspan="2" style="color:#999;">—</td></tr>`;
-  return `<table class="sezt"><tr><td class="vert">${titolo}</td><td><table class="vals">${rows}</table></td></tr></table>`;
+  if(s["note_"+target]) vals.push(s["note_"+target]);
+  if(!vals.length) return "";
+  return `<div class="sezvals">${vals.join(", ")}</div>`;
 }
 
 function pdfPaginaPunti(s){
@@ -964,15 +1046,27 @@ function eseguiStampa(s, tipo){
   if(tipo !== "desc") html += pdfPaginaPunti(s);
   if(tipo !== "punti") html += pdfPaginaDesc(s);
   area.innerHTML = pdfCSS + html;
+  const nomeScheda = tipo === "punti" ? "Valutazione a punti" : tipo === "desc" ? "Analitico-descrittiva" : "Valutazione a punti + Analitico-descrittiva";
+  document.title = [s.denominazione, s.annata, s.campione ? "Campione n. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
   setTimeout(() => window.print(), 400);
+  setTimeout(() => { document.title = "Schede AIS"; }, 2000);
 }
 
 function azzeraDesc(){
   if(!confirm("Azzerare la scheda analitico-descrittiva?")) return;
   Object.keys(DESC).forEach(t => {
-    DESC[t].forEach(([id]) => { const el = document.getElementById(id); if(el) el.selectedIndex = 0; });
+    DESC[t].forEach(([id]) => {
+      const el = document.getElementById(id);
+      if(!el) return;
+      if(el.type === "hidden"){
+        el.value = "";
+        const w = document.getElementById("btns_" + id);
+        if(w) w.querySelectorAll(".optbtn.on").forEach(b => b.classList.remove("on"));
+      } else el.selectedIndex = 0;
+    });
     document.getElementById("note_"+t).value = "";
   });
+  document.querySelectorAll(".btnrow.miss").forEach(w => w.classList.remove("miss"));
   clearDesc();
 }
 
@@ -995,6 +1089,8 @@ function azzeraTutto(){
   fotoBase64 = "";
   azzeraPunti(true);
   clearDesc();
+  document.querySelectorAll(".optbtn.on").forEach(b => b.classList.remove("on"));
+  document.querySelectorAll(".btnrow.miss").forEach(w => w.classList.remove("miss"));
   aggiornaVisibilita();
   calcola();
 }
@@ -1094,6 +1190,11 @@ CAMPI_GENERALI.forEach(k => {
     el.addEventListener("change", esciDaModifica);
   }
 });
+
+// conversione dei menu a tendina in bottoni: solo nella scheda analitico-descrittiva
+Object.keys(DESC).forEach(t => DESC[t].forEach(([id,label,lista]) => {
+  if(lista && lista !== "GRID") converti(id);
+}));
 
 document.getElementById("data").valueAsDate = new Date();
 document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
