@@ -202,7 +202,7 @@
           <option>Vino dolce / passito</option><option>Liquoroso</option>
         </select>
       </div>
-      <div><label>Campione n.</label><input id="campione" type="number"></div>
+      <div><label>Campione n.</label><select id="campione"><option value="">—</option></select></div>
       <div style="grid-column:1/-1"><label>Denominazione vino</label><input id="denominazione" placeholder="es. Barolo DOCG"></div>
       <div><label>Annata</label><select id="annata"><option value="">—</option></select></div>
       <div><label>Titolo alc. %</label><select id="titolo"><option value="">—</option></select></div>
@@ -744,18 +744,21 @@ let editingId = null;
 
 function salvaScheda(){
   if(!valida()) return;
+  if(!sezioneCompilata("punti") && !sezioneCompilata("desc"))
+    if(!confirm("Nessuna delle due schede è compilata: salvare SOLO i dati generali?")) return;
   const s = raccogli();
   if(editingId){
     const old = load().find(x => x.id === editingId);
     const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"];
-    const cambiati = old && CAMPI_GENERALI.filter(k => (old[k] || "") !== (s[k] || ""));
-    if(cambiati && cambiati.length){
-      // dati generali modificati: è un vino diverso → nuova scheda, la precedente resta intatta
+    const cambiati = old ? CAMPI_GENERALI.filter(k => (old[k] || "") !== (s[k] || "")) : [];
+    if(cambiati.length){
+      // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
       const a = load(); a.unshift(s); store(a);
       exitEdit();
       aggiornaLista();
-      alert("Dati generali modificati (" + cambiati.join(", ") + "): salvata come NUOVA scheda ✔");
+      alert("Dati generali modificati (" + cambiati.join(", ") + "): creata NUOVA scheda ✔ Quella precedente resta invariata.");
     } else {
+      // dati generali intatti: aggiorna la scheda esistente
       s.id = editingId;
       s.salvata = old ? old.salvata : s.salvata;  // data e ora originali restano
       store(load().map(x => x.id === editingId ? s : x));
@@ -1055,6 +1058,10 @@ document.getElementById("annata").innerHTML += optA;
 let optT = "";
 for(let t = 0; t <= 20.01; t += 0.5) optT += `<option>${t.toFixed(1).replace(".", ",")}%</option>`;
 document.getElementById("titolo").innerHTML += optT;
+// Campione: da 1 a 100
+let optC = "";
+for(let c = 1; c <= 100; c++) optC += `<option>${c}</option>`;
+document.getElementById("campione").innerHTML += optC;
 
 document.getElementById("data").valueAsDate = new Date();
 document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
