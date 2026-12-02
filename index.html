@@ -78,6 +78,11 @@
   .saved-item .info{flex:1; min-width:0;}
   .saved-item .info b{display:block; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .saved-item .info small{color:var(--muted);}
+  .saved-item .sub{color:#c4b8ae; font-size:11px; margin-top:2px;}
+  .ver{
+    font-size:11px; font-weight:600; vertical-align:middle;
+    background:rgba(255,255,255,.22); border-radius:10px; padding:2px 8px; margin-left:4px;
+  }
   .saved-item button{
     border:none; background:none; font-size:18px; cursor:pointer; padding:6px;
   }
@@ -170,7 +175,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS</h1>
+  <h1>🍷 Schede AIS <span class="ver">v0.1</span></h1>
   <p>Valutazione a punti &amp; analitico-descrittiva</p>
 </header>
 
@@ -926,15 +931,8 @@ let stampaId = null;
 function stampa(id){
   const s = load().find(x => x.id === id);
   if(!s) return;
-  let haPunti, haDesc;
-  if(s.sezioni){
-    haPunti = !!s.sezioni.punti;
-    haDesc = !!s.sezioni.desc;
-  } else {
-    // schede salvate con versioni precedenti: deduco dai dati presenti
-    haPunti = !!s.aspetto;
-    haDesc = !!(s.limpidezza || s.dolcezza);
-  }
+  const sez = sezioniDi(s);
+  const haPunti = sez.punti, haDesc = sez.desc;
   if(haPunti && haDesc){
     stampaId = id;
     document.getElementById("printModal").classList.add("open");
@@ -1001,25 +999,39 @@ function aggiornaLista(){
   badge.textContent = a.length;
   const el = document.getElementById("listaSchede");
   if(!a.length){ el.innerHTML = `<div class="empty">Nessuna scheda salvata.<br>Compila la scheda e tocca "Salva".</div>`; return; }
-  el.innerHTML = a.map(s => `
+  el.innerHTML = a.map(s => {
+    const sez = sezioniDi(s);
+    const stampabile = sez.punti || sez.desc;
+    return `
     <div class="saved-item">
       ${s.foto ? `<img src="${s.foto}">` : `<img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 72'><rect width='54' height='72' rx='8' fill='%23722f37'/><text x='27' y='44' font-size='26' text-anchor='middle' fill='white'>🍷</text></svg>">`}
       <div class="info">
         <b>${s.denominazione || "Senza nome"}</b>
-        <small>${[s.annata, s.tipologia].filter(Boolean).join(" · ") || "—"}</small><br>
-        <small>Punteggio: <b>${s.punteggio || "—"}/100</b>${s.prezzo ? " · € " + s.prezzo : ""}</small><br>
-        <small>🕒 ${fmtData(s.salvata)}</small>
+        <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
+        <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}</div>
       </div>
       <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
-      <button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>
+      ${stampabile ? `<button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>` : ""}
       <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 }
 
 function fmtData(iso){
   const d = new Date(iso);
   if(isNaN(d)) return "";
   return d.toLocaleDateString("it-IT") + " alle " + d.toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
+}
+
+function fmtDataOra(d, o){
+  if(!d) return "";
+  const p = d.split("-");
+  return `${p[2]}/${p[1]}/${p[0]}` + (o ? " " + o : "");
+}
+
+function sezioniDi(s){
+  if(s.sezioni) return s.sezioni;
+  return {punti: !!s.aspetto, desc: !!(s.limpidezza || s.dolcezza)};
 }
 
 function elimina(id){
