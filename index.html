@@ -621,10 +621,21 @@ function raccogli(){
     s["note_"+t] = document.getElementById("note_"+t).value;
   });
   s.descrittori = JSON.parse(JSON.stringify(descSel));
-  s.punteggio = puntiAperta ? document.getElementById("totale").textContent : "";
-  s.sezioni = {punti: puntiAperta, desc: descAperta};
+  s.punteggio = sezioneCompilata("punti") ? document.getElementById("totale").textContent : "";
+  s.sezioni = {punti: sezioneCompilata("punti"), desc: sezioneCompilata("desc")};
   s.foto = fotoBase64;
   return s;
+}
+
+function sezioneCompilata(tipo){
+  if(tipo === "punti")
+    return PUNTI.some(g => g.voci.some(([id]) => document.getElementById(id).value));
+  if(Object.keys(descSel).length) return true;
+  return Object.keys(DESC).some(t => DESC[t].some(([id]) => {
+    if(id === "descrittori") return false;
+    const el = document.getElementById(id);
+    return el && !!el.value;
+  }));
 }
 
 function valida(){
@@ -638,9 +649,9 @@ function valida(){
     mancanti.push(label);
   };
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
-  if(puntiAperta)
+  if(sezioneCompilata("punti"))
     PUNTI.forEach(g => g.voci.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value) segna(el, "Voto: " + l); }));
-  if(descAperta)
+  if(sezioneCompilata("desc"))
     Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
       if(id === "descrittori") return;
       const el = document.getElementById(id);
