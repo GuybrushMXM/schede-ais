@@ -136,6 +136,13 @@
   .mbox h3{margin:0 0 10px; color:var(--wine); font-size:17px;}
   .mbox p{margin:0 0 14px; font-size:14px; line-height:1.6; white-space:pre-line;}
   .miss{outline:2px solid #c0392b !important; border-color:#c0392b !important; background:#fdf3f2 !important;}
+  .vboxes{display:flex; gap:6px; flex:1; justify-content:flex-end;}
+  .vbox{
+    flex:1; max-width:46px; padding:11px 0; border:1.5px solid var(--line); border-radius:10px;
+    background:#fdfbf9; font-size:15px; font-weight:700; color:var(--text); cursor:pointer;
+  }
+  .vbox.on{background:var(--wine); color:#fff; border-color:var(--wine);}
+  .row.miss{background:#fdf3f2; outline:2px solid #c0392b; border-radius:10px;}
   .collhead{display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;}
   .collhead h2{margin:0; border-bottom:none; padding-bottom:0;}
   .tog{
@@ -148,11 +155,16 @@
   .pmodal.open{display:flex;}
   #printArea{display:none;}
   @media print{
+    @page{size:A4 portrait; margin:0;}
     body{background:#fff;}
     body > *:not(#printArea){display:none !important;}
     #printArea{display:block !important;}
     .pdf-page{page-break-after:always;}
   }
+  .pdf-page.compact table.punti th, .pdf-page.compact table.punti td{padding:1.2mm 1.8mm; font-size:9.5px;}
+  .pdf-page.compact .pdf-title{margin-top:0;}
+  .pdf-page.compact table.info{margin-bottom:3mm;}
+  .pdf-page.compact table.info td{height:8mm; padding:1.5mm 2.5mm;}
 </style>
 </head>
 <body>
@@ -235,7 +247,8 @@
     </div>
   </div>
 
-  <button class="btn btn-primary" onclick="salvaScheda()">💾 Salva scheda</button>
+  <button class="btn btn-primary" id="btnSalva" onclick="salvaScheda()">💾 Salva scheda</button>
+  <button class="btn btn-danger" id="btnCancelEdit" style="display:none;" onclick="annullaModifica()">✖ Annulla modifica</button>
 </div>
 
 <!-- ============ PAGINA STORICO ============ -->
@@ -267,7 +280,7 @@
 
 <script>
 /* ================= DATI ================= */
-const VOTI = ["10","9","8","7","6","5","4","3","2","1"];
+const VOTI = ["10","9","8","7"];
 
 const PUNTI = [
   {cat:"Esame visivo – 10%", voci:[
@@ -407,14 +420,25 @@ function renderPunti(){
   PUNTI.forEach(g => {
     h += `<div class="cat">${g.cat}</div>`;
     g.voci.forEach(([id,label,peso]) => {
-      h += `<div class="row"><div class="lbl">${label}</div><div class="peso">${String(peso).replace(".",",")}</div>
-            <select id="${id}" onchange="calcola()">` +
-            `<option value="" selected>—</option>` +
-            VOTI.map(v => `<option>${v}</option>`).join("") +
-            `</select></div>`;
+      h += `<div class="row" id="row_${id}">
+              <div class="lbl">${label}</div>
+              <div class="peso">${String(peso).replace(".",",")}</div>
+              <div class="vboxes">` +
+              VOTI.map(v => `<button type="button" class="vbox" id="vb_${id}_${v}" onclick="vota('${id}','${v}')">${v}</button>`).join("") +
+            `</div>
+            <input type="hidden" id="${id}">
+            </div>`;
     });
   });
   document.getElementById("puntiForm").innerHTML = h;
+}
+
+function vota(id, v){
+  const hid = document.getElementById(id);
+  hid.value = (hid.value === v) ? "" : v;
+  VOTI.forEach(x => document.getElementById("vb_" + id + "_" + x).classList.toggle("on", hid.value === x));
+  document.getElementById("row_" + id).classList.remove("miss");
+  calcola();
 }
 
 function renderDesc(target, campi){
@@ -650,7 +674,9 @@ function valida(){
   };
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
   if(sezioneCompilata("punti"))
-    PUNTI.forEach(g => g.voci.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value) segna(el, "Voto: " + l); }));
+    PUNTI.forEach(g => g.voci.forEach(([id,l]) => {
+      if(!document.getElementById(id).value) segna(document.getElementById("row_" + id), "Voto: " + l);
+    }));
   if(sezioneCompilata("desc"))
     Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
       if(id === "descrittori") return;
@@ -665,13 +691,78 @@ function valida(){
   return true;
 }
 
+let editingId = null;
+
 function salvaScheda(){
   if(!valida()) return;
   const s = raccogli();
-  const a = load(); a.unshift(s); store(a);
-  aggiornaLista();
-  alert("Scheda salvata ✔");
+  if(editingId){
+    s.id = editingId;
+    store(load().map(x => x.id === editingId ? s : x));
+    exitEdit();
+    aggiornaLista();
+    alert("Scheda aggiornata ✔");
+  } else {
+    const a = load(); a.unshift(s); store(a);
+    aggiornaLista();
+    alert("Scheda salvata ✔");
+  }
   showTab('scarica', document.querySelectorAll('.tab')[1]);
+}
+
+function exitEdit(){
+  editingId = null;
+  document.getElementById("btnSalva").textContent = "💾 Salva scheda";
+  document.getElementById("btnCancelEdit").style.display = "none";
+}
+
+function annullaModifica(){
+  if(!confirm("Annullare la modifica e svuotare la scheda?")) return;
+  exitEdit();
+  azzeraTutto();
+}
+
+function carica(id){
+  const s = load().find(x => x.id === id);
+  if(!s) return;
+  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => {
+    const el = document.getElementById(k);
+    if(el) el.value = s[k] || "";
+  });
+  PUNTI.forEach(g => g.voci.forEach(([vid]) => {
+    const hid = document.getElementById(vid);
+    hid.value = s[vid] || "";
+    VOTI.forEach(x => {
+      const b = document.getElementById("vb_" + vid + "_" + x);
+      if(b) b.classList.toggle("on", hid.value === x);
+    });
+    document.getElementById("row_" + vid).classList.remove("miss");
+  }));
+  calcola();
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([did]) => { const el = document.getElementById(did); if(el) el.value = s[did] || ""; });
+    document.getElementById("note_" + t).value = s["note_" + t] || "";
+  });
+  clearDesc();
+  if(s.descrittori){
+    descSel = JSON.parse(JSON.stringify(s.descrittori));
+    Object.keys(descSel).forEach(f => {
+      const btn = [...document.querySelectorAll(".dfam")].find(b => b.dataset.fam === f);
+      if(btn){ selectFam(btn); renderChips(f); }
+    });
+  }
+  fotoBase64 = s.foto || "";
+  const img = document.getElementById("fotoPreview");
+  if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
+  else img.style.display = "none";
+  if(!puntiAperta) toggleSez("punti");
+  if(!descAperta) toggleSez("desc");
+  document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
+  editingId = id;
+  document.getElementById("btnSalva").textContent = "💾 Aggiorna scheda";
+  document.getElementById("btnCancelEdit").style.display = "block";
+  showTab("nuova", document.querySelectorAll(".tab")[0]);
+  window.scrollTo({top:0, behavior:"smooth"});
 }
 
 /* ================= PDF ================= */
@@ -738,7 +829,7 @@ function pdfSezione(titolo, target, s){
 
 function pdfPaginaPunti(s){
   return `
-  <div class="pdf-page">
+  <div class="pdf-page compact">
     <div class="pdf-title"><b>SCHEDA DI VALUTAZIONE A PUNTI<br>DEL VINO</b></div>
     <div class="pdf-ais">Associazione Italiana Sommelier</div>
     ${pdfInfo(s)}
@@ -810,9 +901,25 @@ function azzeraDesc(){
   clearDesc();
 }
 
-function azzeraPunti(){
-  if(!confirm("Azzerare la scheda di valutazione a punti?")) return;
-  document.getElementById("puntiForm").querySelectorAll("select").forEach(s => s.selectedIndex = 0);
+function azzeraPunti(senzaConferma){
+  if(!senzaConferma && !confirm("Azzerare la scheda di valutazione a punti?")) return;
+  document.getElementById("puntiForm").querySelectorAll("input[type=hidden]").forEach(h => h.value = "");
+  document.querySelectorAll(".vbox").forEach(b => b.classList.remove("on"));
+  document.querySelectorAll("#puntiForm .row.miss").forEach(r => r.classList.remove("miss"));
+  calcola();
+}
+
+function azzeraTutto(){
+  document.querySelectorAll("#nuova input, #nuova select, #nuova textarea").forEach(el => {
+    if(el.type === "file"){ el.value = ""; }
+    else if(el.type === "hidden"){ el.value = ""; }
+    else if(el.tagName === "SELECT"){ el.selectedIndex = 0; }
+    else el.value = "";
+  });
+  document.getElementById("fotoPreview").style.display = "none";
+  fotoBase64 = "";
+  azzeraPunti(true);
+  clearDesc();
   calcola();
 }
 
@@ -829,34 +936,19 @@ function aggiornaLista(){
       <div class="info">
         <b>${s.denominazione || "Senza nome"}</b>
         <small>${[s.annata, s.tipologia].filter(Boolean).join(" · ") || "—"}</small><br>
-        <small>Punteggio: <b>${s.punteggio}/100</b>${s.prezzo ? " · € " + s.prezzo : ""}</small>
+        <small>Punteggio: <b>${s.punteggio || "—"}/100</b>${s.prezzo ? " · € " + s.prezzo : ""}</small><br>
+        <small>🕒 ${fmtData(s.salvata)}</small>
       </div>
-      <button onclick="vedi(${s.id})" title="Apri">👁️</button>
+      <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
       <button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>
       <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
     </div>`).join("");
 }
 
-function vedi(id){
-  const s = load().find(x => x.id === id);
-  if(!s) return;
-  let txt = `🍷 ${s.denominazione || "Vino"}\n`;
-  txt += `${[s.annata, s.tipologia, s.titolo ? "alc. " + s.titolo + "%" : "", s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}\n\n`;
-  txt += `PUNTEGGIO: ${s.punteggio}/100\n\n`;
-  PUNTI.forEach(g => {
-    txt += g.cat.toUpperCase() + "\n";
-    g.voci.forEach(([k,l,p]) => txt += `  ${l}: ${s[k] || "—"} (peso ${String(p).replace(".",",")})\n`);
-  });
-  txt += "\nDESCRIZIONE\n";
-  Object.keys(DESC).forEach(t => {
-    DESC[t].forEach(([k,l]) => { if(s[k] && k !== "descrittori") txt += `  ${l}: ${s[k]}\n`; });
-    if(s["note_"+t]) txt += `  Note: ${s["note_"+t]}\n`;
-  });
-  if(s.descrittori && Object.keys(s.descrittori).length){
-    txt += "  Descrittori:\n";
-    Object.keys(s.descrittori).forEach(f => txt += `    ${f}: ${s.descrittori[f].join(", ")}\n`);
-  }
-  alert(txt);
+function fmtData(iso){
+  const d = new Date(iso);
+  if(isNaN(d)) return "";
+  return d.toLocaleDateString("it-IT") + " alle " + d.toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
 }
 
 function elimina(id){
