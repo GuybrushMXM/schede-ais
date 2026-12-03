@@ -167,6 +167,13 @@
     display:flex; align-items:center; justify-content:center;
   }
   .collbody{margin-top:14px;}
+  .tabscheda{display:flex; align-items:center; gap:5px; white-space:nowrap;}
+  .tabx{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:18px; height:18px; border-radius:50%; background:rgba(0,0,0,.13);
+    font-size:11px; line-height:1; cursor:pointer; flex:0 0 auto;
+  }
+  .tabx:active{background:rgba(0,0,0,.3);}
   .pmodal{display:none; position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.55); padding:20px; align-items:flex-end; justify-content:center;}
   .pmodal.open{display:flex;}
   #printArea{display:none;}
@@ -186,11 +193,11 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.7</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v0.8</span></h1>
 </header>
 
 <div class="tabs" id="tabBar">
-  <button class="tab active" id="tabStorico" onclick="showTab('scarica', this)">Le mie schede <span id="countBadge" class="badge" style="display:none"></span></button>
+  <button class="tab active" id="tabStorico" onclick="attivaStorico()">Le mie schede <span id="countBadge" class="badge" style="display:none"></span></button>
 </div>
 
 <!-- ============ PAGINA NUOVA SCHEDA ============ -->
@@ -777,7 +784,7 @@ function raccogli(){
   const s = {id: Date.now(), salvata: new Date().toISOString()};
   ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => s[k] = document.getElementById(k).value);
   if(s.annata === "Blend")
-    s.annata = "Blend: " + blendSel.slice().sort((a, b) => b - a).join(", ");
+    s.annata = "Blend: " + blendSel.slice().sort((a, b) => a - b).join(", ");
   PUNTI.forEach(g => g.voci.forEach(([id]) => s[id] = document.getElementById(id).value));
   Object.keys(DESC).forEach(t => {
     DESC[t].forEach(([id]) => { const el = document.getElementById(id); if(el) s[id] = el.value; });
@@ -875,8 +882,13 @@ function salvaScheda(){
     aggiornaLista();
     alert("Scheda salvata ✔");
   }
-  const tab = document.getElementById("tabNuova");
-  if(tab && s.denominazione) tab.textContent = s.denominazione;
+  if(currentTab){
+    const key = currentTab;
+    delete schedeAperte[key];
+    const t = document.getElementById("tab_" + key);
+    if(t) t.remove();
+    currentTab = null;
+  }
   showTab('scarica', document.getElementById('tabStorico'));
 }
 
@@ -891,64 +903,39 @@ function esciDaModifica(){
 }
 
 function annullaModifica(){
-  if(!confirm("Annullare la modifica e svuotare la scheda?")) return;
+  if(!confirm("Annullare e svuotare questa scheda?")) return;
+  const key = currentTab;
   exitEdit();
-  azzeraTutto();
-  const tab = document.getElementById("tabNuova");
-  if(tab) tab.textContent = "Nuova scheda";
+  const st = statoVuoto();
+  applicaStato(st);
+  if(key && schedeAperte[key]){
+    schedeAperte[key] = st;
+    const tab = document.getElementById("tab_" + key);
+    if(tab) tab.querySelector(".tabtitle").textContent = "Nuova scheda";
+  }
 }
 
 function carica(id){
   const s = load().find(x => x.id === id);
   if(!s) return;
-  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => {
-    const el = document.getElementById(k);
-    if(el) el.value = s[k] || "";
-  });
+  const st = statoVuoto();
+  CAMPI_GENERALI.forEach(k => st[k] = s[k] || "");
   if((s.annata || "").indexOf("Blend") === 0){
-    document.getElementById("annata").value = "Blend";
-    blendSel = (s.annata.match(/\d{4}/g) || []).map(Number);
-  } else {
-    blendSel = [];
+    st.annata = "Blend";
+    st.blend = (s.annata.match(/\d{4}/g) || []).map(Number);
   }
-  annataCambiata();
-  renderBlend();
-  aggiornaVisibilita();
-  PUNTI.forEach(g => g.voci.forEach(([vid]) => {
-    const hid = document.getElementById(vid);
-    hid.value = s[vid] || "";
-    VOTI.forEach(x => {
-      const b = document.getElementById("vb_" + vid + "_" + x);
-      if(b) b.classList.toggle("on", hid.value === x);
-    });
-    document.getElementById("row_" + vid).classList.remove("miss");
-  }));
-  calcola();
+  PUNTI.forEach(g => g.voci.forEach(([vid]) => st[vid] = s[vid] || ""));
   Object.keys(DESC).forEach(t => {
-    DESC[t].forEach(([did]) => { const el = document.getElementById(did); if(el) el.value = s[did] || ""; });
-    document.getElementById("note_" + t).value = s["note_" + t] || "";
+    DESC[t].forEach(([did]) => st[did] = s[did] || "");
+    st["note_"+t] = s["note_"+t] || "";
   });
-  clearDesc();
-  if(s.descrittori){
-    descSel = JSON.parse(JSON.stringify(s.descrittori));
-    Object.keys(descSel).forEach(f => {
-      const btn = [...document.querySelectorAll(".dfam")].find(b => b.dataset.fam === f);
-      if(btn){ selectFam(btn); renderChips(f); }
-    });
-  }
-  fotoBase64 = s.foto || "";
-  const img = document.getElementById("fotoPreview");
-  if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
-  else img.style.display = "none";
-  sincronizzaBottoni();
-  if(!puntiAperta) toggleSez("punti");
-  if(!descAperta) toggleSez("desc");
-  document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
-  editingId = id;
-  document.getElementById("btnSalva").textContent = "💾 Aggiorna scheda";
-  document.getElementById("btnCancelEdit").style.display = "block";
-  apriTabNuova(s.denominazione || "Modifica scheda");
-  window.scrollTo({top:0, behavior:"smooth"});
+  st.descSel = JSON.parse(JSON.stringify(s.descrittori || {}));
+  const sez = sezioniDi(s);
+  st.puntiAperta = sez.punti;
+  st.descAperta = sez.desc;
+  st.foto = s.foto || "";
+  st.editingId = id;
+  apriNuovaTab(st, titoloScheda(s.denominazione, s.annata, s.campione));
 }
 
 /* ================= PDF ================= */
@@ -1204,27 +1191,152 @@ function showTab(id, btn){
   if(id === "scarica") aggiornaLista();
 }
 
-function apriTabNuova(titolo){
-  let tab = document.getElementById("tabNuova");
-  if(!tab){
-    tab = document.createElement("button");
-    tab.className = "tab";
-    tab.id = "tabNuova";
-    tab.onclick = function(){ showTab("nuova", this); };
-    document.getElementById("tabBar").appendChild(tab);
+/* ---- tab multipli: ogni scheda aperta ha un tab con stato proprio ---- */
+let tabSeq = 0;
+const schedeAperte = {};
+let currentTab = null;
+
+function statoVuoto(){
+  const st = {editingId:null, puntiAperta:false, descAperta:false, descSel:{}, blend:[], foto:""};
+  CAMPI_GENERALI.forEach(k => st[k] = "");
+  const d = new Date();
+  st.data = d.toISOString().slice(0,10);
+  st.ora = d.toTimeString().slice(0,5);
+  return st;
+}
+
+function statoForm(){
+  const st = {editingId, puntiAperta, descAperta, foto: fotoBase64, blend: blendSel.slice()};
+  CAMPI_GENERALI.forEach(k => st[k] = document.getElementById(k).value);
+  PUNTI.forEach(g => g.voci.forEach(([vid]) => st[vid] = document.getElementById(vid).value));
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([did]) => { const el = document.getElementById(did); if(el) st[did] = el.value; });
+    st["note_"+t] = document.getElementById("note_"+t).value;
+  });
+  st.descSel = JSON.parse(JSON.stringify(descSel));
+  return st;
+}
+
+function statoHaContenuti(st){
+  if(!st) return false;
+  if(st.editingId) return true;
+  if(st.descSel && Object.keys(st.descSel).length) return true;
+  if(CAMPI_GENERALI.filter(k => k !== "data" && k !== "ora").some(k => (st[k] || "").toString().trim() !== "")) return true;
+  return PUNTI.some(g => g.voci.some(([id]) => st[id]));
+}
+
+function salvaStatoCorrente(){
+  if(currentTab && schedeAperte[currentTab]) schedeAperte[currentTab] = statoForm();
+}
+
+function titoloScheda(den, ann, camp){
+  if(!den) return "Nuova scheda";
+  return [den, ann || "", camp ? "camp. " + camp : ""].filter(Boolean).join(" - ");
+}
+
+function aggiornaTitoloTab(){
+  if(!currentTab) return;
+  const tab = document.getElementById("tab_" + currentTab);
+  if(!tab) return;
+  const ann = document.getElementById("annata").value;
+  let annTxt = ann;
+  if(ann === "Blend")
+    annTxt = blendSel.length ? "Blend " + blendSel.slice().sort((a, b) => a - b).join(", ") : "Blend";
+  tab.querySelector(".tabtitle").textContent = titoloScheda(
+    document.getElementById("denominazione").value.trim(),
+    annTxt,
+    document.getElementById("campione").value
+  );
+}
+
+function applicaStato(st){
+  exitEdit();
+  document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
+  CAMPI_GENERALI.forEach(k => { const el = document.getElementById(k); if(el) el.value = st[k] || ""; });
+  blendSel = (st.blend || []).slice();
+  annataCambiata();
+  renderBlend();
+  aggiornaVisibilita();
+  PUNTI.forEach(g => g.voci.forEach(([vid]) => {
+    const hid = document.getElementById(vid);
+    hid.value = st[vid] || "";
+    VOTI.forEach(x => {
+      const b = document.getElementById("vb_" + vid + "_" + x);
+      if(b) b.classList.toggle("on", hid.value === x);
+    });
+  }));
+  calcola();
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([did]) => { const el = document.getElementById(did); if(el) el.value = st[did] || ""; });
+    document.getElementById("note_" + t).value = st["note_" + t] || "";
+  });
+  clearDesc();
+  if(st.descSel && Object.keys(st.descSel).length){
+    descSel = JSON.parse(JSON.stringify(st.descSel));
+    Object.keys(descSel).forEach(f => {
+      const btn = [...document.querySelectorAll(".dfam")].find(b => b.dataset.fam === f);
+      if(btn){ selectFam(btn); renderChips(f); }
+    });
   }
-  tab.textContent = titolo;
-  showTab("nuova", tab);
+  fotoBase64 = st.foto || "";
+  const img = document.getElementById("fotoPreview");
+  if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
+  else img.style.display = "none";
+  sincronizzaBottoni();
+  puntiAperta = !!st.puntiAperta;
+  descAperta = !!st.descAperta;
+  document.getElementById("bodyPunti").style.display = puntiAperta ? "block" : "none";
+  document.getElementById("togPunti").textContent = puntiAperta ? "−" : "＋";
+  document.getElementById("bodyDesc").style.display = descAperta ? "block" : "none";
+  document.getElementById("togDesc").textContent = descAperta ? "−" : "＋";
+  editingId = st.editingId || null;
+  if(editingId){
+    document.getElementById("btnSalva").textContent = "💾 Aggiorna scheda";
+    document.getElementById("btnCancelEdit").style.display = "block";
+  }
+}
+
+function attivaTabScheda(key){
+  salvaStatoCorrente();
+  currentTab = key;
+  applicaStato(schedeAperte[key]);
+  showTab("nuova", document.getElementById("tab_" + key));
+  window.scrollTo({top:0});
+}
+
+function attivaStorico(){
+  salvaStatoCorrente();
+  currentTab = null;
+  showTab("scarica", document.getElementById("tabStorico"));
+}
+
+function apriNuovaTab(st, titolo){
+  const key = "t" + (++tabSeq);
+  schedeAperte[key] = st;
+  const tab = document.createElement("button");
+  tab.className = "tab tabscheda";
+  tab.id = "tab_" + key;
+  tab.innerHTML = `<span class="tabtitle">${titolo}</span><span class="tabx" onclick="chiudiTabScheda(event,'${key}')">✕</span>`;
+  tab.onclick = function(ev){ if(ev.target.classList.contains("tabx")) return; attivaTabScheda(key); };
+  document.getElementById("tabBar").appendChild(tab);
+  attivaTabScheda(key);
+}
+
+function chiudiTabScheda(ev, key){
+  ev.stopPropagation();
+  if(statoHaContenuti(schedeAperte[key]) && !confirm("Chiudere questa scheda senza salvare?")) return;
+  delete schedeAperte[key];
+  const t = document.getElementById("tab_" + key);
+  if(t) t.remove();
+  if(currentTab === key){
+    const rimaste = Object.keys(schedeAperte);
+    if(rimaste.length) attivaTabScheda(rimaste[rimaste.length - 1]);
+    else { currentTab = null; showTab("scarica", document.getElementById("tabStorico")); }
+  }
 }
 
 function nuovaScheda(){
-  const sporca = editingId || sezioneCompilata("punti") || sezioneCompilata("desc") ||
-    CAMPI_GENERALI.filter(k => k !== "data" && k !== "ora")
-      .some(k => (document.getElementById(k).value || "").trim() !== "");
-  if(sporca && !confirm("Aprire una nuova scheda vuota? I dati attuali verranno cancellati.")) return;
-  exitEdit();
-  azzeraTutto();
-  apriTabNuova("Nuova scheda");
+  apriNuovaTab(statoVuoto(), "Nuova scheda");
 }
 
 /* init */
@@ -1247,6 +1359,7 @@ function toggleBlend(y, btn){
   const i = blendSel.indexOf(y);
   if(i >= 0) blendSel.splice(i, 1); else blendSel.push(y);
   btn.classList.toggle("on");
+  aggiornaTitoloTab();
 }
 
 function renderBlend(){
@@ -1267,6 +1380,14 @@ CAMPI_GENERALI.forEach(k => {
   if(el){
     el.addEventListener("input", esciDaModifica);
     el.addEventListener("change", esciDaModifica);
+  }
+});
+// titolo del tab aggiornato mentre si scrive denominazione/annata/campione
+["denominazione","annata","campione"].forEach(k => {
+  const el = document.getElementById(k);
+  if(el){
+    el.addEventListener("input", aggiornaTitoloTab);
+    el.addEventListener("change", aggiornaTitoloTab);
   }
 });
 
