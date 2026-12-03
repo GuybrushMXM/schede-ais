@@ -186,17 +186,15 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.6</span></h1>
-  <p>Valutazione a punti &amp; analitico-descrittiva</p>
+  <h1>🍷 Schede AIS <span class="ver">v0.7</span></h1>
 </header>
 
-<div class="tabs">
-  <button class="tab active" onclick="showTab('nuova', this)">Nuova scheda</button>
-  <button class="tab" onclick="showTab('scarica', this)">Le mie schede <span id="countBadge" class="badge" style="display:none"></span></button>
+<div class="tabs" id="tabBar">
+  <button class="tab active" id="tabStorico" onclick="showTab('scarica', this)">Le mie schede <span id="countBadge" class="badge" style="display:none"></span></button>
 </div>
 
 <!-- ============ PAGINA NUOVA SCHEDA ============ -->
-<div id="nuova" class="page active">
+<div id="nuova" class="page">
 
   <div class="card">
     <h2>Dati generali</h2>
@@ -220,7 +218,13 @@
       </div>
       <div><label>Campione n.</label><select id="campione"><option value="">—</option></select></div>
       <div style="grid-column:1/-1"><label>Denominazione vino</label><input id="denominazione" placeholder="es. Barolo DOCG"></div>
-      <div><label>Annata</label><select id="annata"><option value="">—</option></select></div>
+      <div><label>Annata</label>
+        <select id="annata" onchange="annataCambiata()"><option value="">—</option></select>
+        <div id="blendBox" style="display:none; margin-top:6px;">
+          <label style="margin-top:0;">Annate del blend (selezionane più di una)</label>
+          <div id="blendBtns" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; max-height:130px; overflow-y:auto;"></div>
+        </div>
+      </div>
       <div><label>Titolo alc. %</label><select id="titolo"><option value="">—</option></select></div>
       <div><label>Prezzo (€)</label><input id="prezzo" type="number" step="0.01" min="0" placeholder="0.00"></div>
       <div><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*"></div>
@@ -268,7 +272,8 @@
 </div>
 
 <!-- ============ PAGINA STORICO ============ -->
-<div id="scarica" class="page">
+<div id="scarica" class="page active">
+  <button class="btn btn-primary" style="margin-top:0;" onclick="nuovaScheda()">＋ Nuova scheda</button>
   <div id="listaSchede"></div>
   <button class="btn btn-soft" onclick="esportaJSON()">⬇️ Esporta tutto (JSON)</button>
   <button class="btn btn-danger" onclick="cancellaTutto()">🗑 Cancella tutto</button>
@@ -373,10 +378,10 @@ const DESC = {
   ],
   gusto: [
     ["dolcezza","Dolcezza","dolcezza",1],
-    ["acidita","Acidità","acidita",1],
     ["alcolicita","Alcolicità","alcolicita",1],
-    ["tannicita","Tannicità","tannicita"],
     ["rotondita","Rotondità","rotondita",1],
+    ["acidita","Acidità","acidita",1],
+    ["tannicita","Tannicità","tannicita"],
     ["sapidita","Sapidità","sapidita",1],
     ["effGusto","Effervescenza","efGusto"],
     ["intensitaG","Intensità","gusInt",1],
@@ -766,10 +771,13 @@ const REQ = [
 ];
 
 const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"];
+const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicita","sapidita"];
 
 function raccogli(){
   const s = {id: Date.now(), salvata: new Date().toISOString()};
   ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => s[k] = document.getElementById(k).value);
+  if(s.annata === "Blend")
+    s.annata = "Blend: " + blendSel.slice().sort((a, b) => b - a).join(", ");
   PUNTI.forEach(g => g.voci.forEach(([id]) => s[id] = document.getElementById(id).value));
   Object.keys(DESC).forEach(t => {
     DESC[t].forEach(([id]) => { const el = document.getElementById(id); if(el) s[id] = el.value; });
@@ -809,6 +817,8 @@ function valida(){
     mancanti.push(label);
   };
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
+  if(document.getElementById("annata").value === "Blend" && !blendSel.length)
+    segna(document.getElementById("annata"), "Annate del blend (seleziona almeno un'annata)");
   if(sezioneCompilata("punti"))
     PUNTI.forEach(g => g.voci.forEach(([id,l]) => {
       if(!document.getElementById(id).value) segna(document.getElementById("row_" + id), "Voto: " + l);
@@ -821,6 +831,7 @@ function valida(){
     Object.keys(DESC).forEach(t => DESC[t].forEach(([id,l]) => {
       if(id === "descrittori") return;
       if(id === "coloreB" || id === "coloreR" || id === "coloreRo") return;
+      if(OPZIONALI_GUSTO.indexOf(id) >= 0) return;
       const el = document.getElementById(id);
       if(!el || !campoVisibile(el)) return;
       if(!el.value) segna(el, l);
@@ -864,7 +875,9 @@ function salvaScheda(){
     aggiornaLista();
     alert("Scheda salvata ✔");
   }
-  showTab('scarica', document.querySelectorAll('.tab')[1]);
+  const tab = document.getElementById("tabNuova");
+  if(tab && s.denominazione) tab.textContent = s.denominazione;
+  showTab('scarica', document.getElementById('tabStorico'));
 }
 
 function exitEdit(){
@@ -881,6 +894,8 @@ function annullaModifica(){
   if(!confirm("Annullare la modifica e svuotare la scheda?")) return;
   exitEdit();
   azzeraTutto();
+  const tab = document.getElementById("tabNuova");
+  if(tab) tab.textContent = "Nuova scheda";
 }
 
 function carica(id){
@@ -890,6 +905,14 @@ function carica(id){
     const el = document.getElementById(k);
     if(el) el.value = s[k] || "";
   });
+  if((s.annata || "").indexOf("Blend") === 0){
+    document.getElementById("annata").value = "Blend";
+    blendSel = (s.annata.match(/\d{4}/g) || []).map(Number);
+  } else {
+    blendSel = [];
+  }
+  annataCambiata();
+  renderBlend();
   aggiornaVisibilita();
   PUNTI.forEach(g => g.voci.forEach(([vid]) => {
     const hid = document.getElementById(vid);
@@ -924,13 +947,13 @@ function carica(id){
   editingId = id;
   document.getElementById("btnSalva").textContent = "💾 Aggiorna scheda";
   document.getElementById("btnCancelEdit").style.display = "block";
-  showTab("nuova", document.querySelectorAll(".tab")[0]);
+  apriTabNuova(s.denominazione || "Modifica scheda");
   window.scrollTo({top:0, behavior:"smooth"});
 }
 
 /* ================= PDF ================= */
 const pdfCSS = `<style>
-  .pdf-page{width:auto; min-height:256mm; margin:0; padding:2mm 0; page-break-after:always; font-family:Georgia,'Times New Roman',serif; color:#111; font-size:10.5px; line-height:1.4;}
+  .pdf-page{width:auto; margin:0; padding:2mm 0; page-break-after:always; font-family:Georgia,'Times New Roman',serif; color:#111; font-size:10.5px; line-height:1.4;}
   .pdf-page:last-child{page-break-after:auto;}
   .pdf-title{text-align:center; font-size:14px; letter-spacing:2px; margin:2mm 0 0; line-height:1.4;}
   .pdf-ais{text-align:center; font-size:10px; margin:1mm 0 6mm; letter-spacing:2px;}
@@ -1052,8 +1075,8 @@ function closeStampa(){
 function eseguiStampa(s, tipo){
   const area = document.getElementById("printArea");
   let html = "";
-  if(tipo !== "desc") html += pdfPaginaPunti(s);
   if(tipo !== "punti") html += pdfPaginaDesc(s);
+  if(tipo !== "desc") html += pdfPaginaPunti(s);
   area.innerHTML = pdfCSS + html;
   const nomeScheda = tipo === "punti" ? "Valutazione a punti" : tipo === "desc" ? "Analitico-descrittiva" : "Valutazione a punti + Analitico-descrittiva";
   document.title = [s.denominazione, s.annata, s.campione ? "camp. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
@@ -1100,8 +1123,12 @@ function azzeraTutto(){
   clearDesc();
   document.querySelectorAll(".optbtn.on").forEach(b => b.classList.remove("on"));
   document.querySelectorAll(".btnrow.miss").forEach(w => w.classList.remove("miss"));
+  blendSel = [];
+  annataCambiata();
   aggiornaVisibilita();
   calcola();
+  document.getElementById("data").valueAsDate = new Date();
+  document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
 }
 
 function aggiornaLista(){
@@ -1177,12 +1204,55 @@ function showTab(id, btn){
   if(id === "scarica") aggiornaLista();
 }
 
+function apriTabNuova(titolo){
+  let tab = document.getElementById("tabNuova");
+  if(!tab){
+    tab = document.createElement("button");
+    tab.className = "tab";
+    tab.id = "tabNuova";
+    tab.onclick = function(){ showTab("nuova", this); };
+    document.getElementById("tabBar").appendChild(tab);
+  }
+  tab.textContent = titolo;
+  showTab("nuova", tab);
+}
+
+function nuovaScheda(){
+  const sporca = editingId || sezioneCompilata("punti") || sezioneCompilata("desc") ||
+    CAMPI_GENERALI.filter(k => k !== "data" && k !== "ora")
+      .some(k => (document.getElementById(k).value || "").trim() !== "");
+  if(sporca && !confirm("Aprire una nuova scheda vuota? I dati attuali verranno cancellati.")) return;
+  exitEdit();
+  azzeraTutto();
+  apriTabNuova("Nuova scheda");
+}
+
 /* init */
-// Annata: dall'anno in corso fino al 1472 (vino di Strasburgo, il più antico mai degustato)
+// Annata: opzione Blend + anni dall'anno in corso fino al 1472 (vino di Strasburgo)
 const ANNO_CORRENTE = new Date().getFullYear();
-let optA = "";
+let optA = `<option>Blend</option>`;
 for(let y = ANNO_CORRENTE; y >= 1472; y--) optA += `<option>${y}</option>`;
 document.getElementById("annata").innerHTML += optA;
+let blendSel = [];
+let blendBtnsHtml = "";
+for(let y = ANNO_CORRENTE; y >= 1472; y--) blendBtnsHtml += `<button type="button" class="optbtn" style="flex:0 0 auto; padding:6px 9px; font-size:12px;" data-y="${y}" onclick="toggleBlend(${y}, this)">${y}</button>`;
+document.getElementById("blendBtns").innerHTML = blendBtnsHtml;
+
+function annataCambiata(){
+  const isBlend = document.getElementById("annata").value === "Blend";
+  document.getElementById("blendBox").style.display = isBlend ? "block" : "none";
+}
+
+function toggleBlend(y, btn){
+  const i = blendSel.indexOf(y);
+  if(i >= 0) blendSel.splice(i, 1); else blendSel.push(y);
+  btn.classList.toggle("on");
+}
+
+function renderBlend(){
+  document.querySelectorAll("#blendBtns .optbtn").forEach(b =>
+    b.classList.toggle("on", blendSel.indexOf(parseInt(b.dataset.y)) >= 0));
+}
 // Titolo alcolico: da 0,5% al 20% con mezzi gradi
 let optT = "";
 for(let t = 0.5; t <= 20.01; t += 0.5) optT += `<option>${t.toFixed(1).replace(".", ",")}%</option>`;
