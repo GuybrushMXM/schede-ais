@@ -203,17 +203,18 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v1.0</span></h1>
-  <div id="userChip" style="display:none;align-items:center;gap:8px;">
-    <span id="userName" style="font-size:12px;color:var(--wine);font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+  <h1>🍷 Schede AIS <span class="ver">v1.1</span></h1>
+  <div id="userChip" style="display:none;align-items:center;gap:6px;">
+    <span id="userName" style="font-size:12px;color:var(--wine);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
     <button onclick="logout()" title="Esci" style="border:none;background:var(--wine);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;">Esci</button>
+    <small id="syncStatus" style="flex-basis:100%;text-align:center;font-size:10px;line-height:1.2;"></small>
   </div>
 </header>
 
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS</h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">v1.1</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -1232,6 +1233,7 @@ let currentTab = null;
 function statoVuoto(){
   const st = {editingId:null, puntiAperta:false, descAperta:false, descSel:{}, blend:[], foto:""};
   CAMPI_GENERALI.forEach(k => st[k] = "");
+  if(pb && pb.authStore.isValid) st.degustatore = pb.authStore.model.name || "";
   const d = new Date();
   st.data = d.toISOString().slice(0,10);
   st.ora = d.toTimeString().slice(0,5);
@@ -1379,28 +1381,47 @@ try{ if(typeof PocketBase !== "undefined") pb = new PocketBase(PB_URL); }catch(e
 
 const online = () => pb && pb.authStore.isValid;
 
+function errTesto(e){
+  return (e && e.data && (e.data.message || JSON.stringify(e.data.data || ""))) || (e && e.message) || String(e);
+}
+
+function syncMsg(t, ok){
+  const el = document.getElementById("syncStatus");
+  if(!el) return;
+  el.textContent = t || "";
+  el.style.color = ok === false ? "#c0392b" : "#3a7d44";
+}
+
 async function syncTutto(){
   if(!online()) return;
+  syncMsg("☁️ sincronizzazione…");
   const uid = pb.authStore.model.id;
   let local = load();
   // 1. spinge sul server le schede locali mai sincronizzate
+  let errori = [];
   for(const s of local.filter(x => !x.sid)){
     try{
       const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
       s.sid = rec.id;
-    }catch(e){ console.warn("sync push", e); }
+    }catch(e){ console.warn("sync push", e); errori.push(errTesto(e)); }
   }
   store(local);
   // 2. tira giù tutto dal server (il server vince sui record sincronizzati)
   try{
     const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200", {headers:{Authorization:"Bearer " + pb.authStore.token}});
+    if(!r.ok) throw new Error("HTTP " + r.status);
     const data = await r.json();
     const server = (data.items || []).map(rec => {
       try{ const s = JSON.parse(rec.dati); s.sid = rec.id; return s; }catch(e){ return null; }
     }).filter(Boolean);
     const unpushed = load().filter(x => !x.sid);
     store(server.concat(unpushed));
-  }catch(e){ console.warn("sync pull", e); }
+    const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
+    syncMsg(errori.length ? "⚠️ " + errori[0] : "☁️ aggiornato alle " + ora, errori.length ? false : true);
+  }catch(e){
+    console.warn("sync pull", e);
+    syncMsg("⚠️ sync: " + errTesto(e), false);
+  }
   aggiornaLista();
 }
 
@@ -1414,7 +1435,10 @@ async function syncSave(s){
       s.sid = rec.id;
       store(load().map(x => x.id === s.id ? s : x));
     }
-  }catch(e){ console.warn("sync save", e); }
+  }catch(e){
+    console.warn("sync save", e);
+    syncMsg("⚠️ salvataggio: " + errTesto(e), false);
+  }
 }
 
 async function syncDelete(sid){
@@ -1448,7 +1472,7 @@ function dopoLogin(){
   document.getElementById("loginOverlay").style.display = "none";
   const m = pb.authStore.model;
   document.getElementById("userChip").style.display = "flex";
-  document.getElementById("userName").textContent = m.name || m.email || "Utente";
+  document.getElementById("userName").textContent = (m.name || m.email || "Utente") + (m.email ? " (" + m.email + ")" : "");
   const deg = document.getElementById("degustatore");
   if(deg && !deg.value.trim()) deg.value = m.name || "";
   syncTutto();
