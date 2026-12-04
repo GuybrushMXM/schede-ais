@@ -188,13 +188,38 @@
   .pdf-page.compact .pdf-title{margin-top:0;}
   .pdf-page.compact table.info{margin-bottom:3mm;}
   .pdf-page.compact table.info td{height:8mm; padding:1.5mm 2.5mm;}
+  /* ---- login / sync ---- */
+  #loginOverlay{position:fixed;inset:0;background:#1d1417;display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;}
+  .login-card{background:#2a1e22;border-radius:18px;padding:36px 28px;max-width:340px;width:100%;text-align:center;color:#f5ede6;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  .login-logo{font-size:44px;margin-bottom:6px;}
+  .login-card h2{margin:0 0 8px;}
+  .login-sub{font-size:13px;color:#c9b8b0;margin:0 0 22px;line-height:1.5;}
+  #btnGoogle{background:#fff;color:#333;border:none;border-radius:10px;padding:13px 18px;font-size:15px;font-weight:600;cursor:pointer;width:100%;}
+  #btnGoogle:disabled{opacity:.6;}
+  #loginMsg{font-size:12px;color:#e8a0a8;margin:12px 0 0;min-height:14px;}
+  .login-card a{color:#b9a89f;font-size:12px;}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v0.8</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v1.0</span></h1>
+  <div id="userChip" style="display:none;align-items:center;gap:8px;">
+    <span id="userName" style="font-size:12px;color:var(--wine);font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+    <button onclick="logout()" title="Esci" style="border:none;background:var(--wine);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;">Esci</button>
+  </div>
 </header>
+
+<div id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo">🍷</div>
+    <h2>Schede AIS</h2>
+    <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
+    <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
+    <p id="loginMsg"></p>
+    <a href="#" onclick="usaOffline();return false;">Continua solo su questo dispositivo</a>
+  </div>
+</div>
 
 <div class="tabs" id="tabBar">
   <button class="tab active" id="tabStorico" onclick="attivaStorico()">Le mie schede <span id="countBadge" class="badge" style="display:none"></span></button>
@@ -306,6 +331,7 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.26.0/dist/pocketbase.umd.js"></script>
 <script>
 /* ================= DATI ================= */
 const VOTI = ["10","9","8","7"];
@@ -865,20 +891,24 @@ function salvaScheda(){
     if(cambiati.length){
       // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
       const a = load(); a.unshift(s); store(a);
+      syncSave(s);
       exitEdit();
       aggiornaLista();
       alert("Dati generali modificati (" + cambiati.join(", ") + "): creata NUOVA scheda ✔ Quella precedente resta invariata.");
     } else {
       // dati generali intatti: aggiorna la scheda esistente
       s.id = editingId;
+      s.sid = old ? old.sid : null;
       s.salvata = old ? old.salvata : s.salvata;  // data e ora originali restano
       store(load().map(x => x.id === editingId ? s : x));
+      syncSave(s);
       exitEdit();
       aggiornaLista();
       alert("Scheda aggiornata ✔");
     }
   } else {
     const a = load(); a.unshift(s); store(a);
+    syncSave(s);
     aggiornaLista();
     alert("Scheda salvata ✔");
   }
@@ -1162,12 +1192,15 @@ function sezioniDi(s){
 
 function elimina(id){
   if(!confirm("Eliminare questa scheda?")) return;
+  const rec = load().find(x => x.id === id);
   store(load().filter(x => x.id !== id));
+  if(rec && rec.sid) syncDelete(rec.sid);
   aggiornaLista();
 }
 
 function cancellaTutto(){
   if(!confirm("Eliminare TUTTE le schede salvate?")) return;
+  load().forEach(s => { if(s.sid) syncDelete(s.sid); });
   localStorage.removeItem(KEY);
   aggiornaLista();
 }
@@ -1339,6 +1372,93 @@ function nuovaScheda(){
   apriNuovaTab(statoVuoto(), "Nuova scheda");
 }
 
+/* ================= POCKETBASE / SYNC ================= */
+const PB_URL = "https://schede.tail561c5a.ts.net";
+let pb = null;
+try{ if(typeof PocketBase !== "undefined") pb = new PocketBase(PB_URL); }catch(e){ console.warn(e); }
+
+const online = () => pb && pb.authStore.isValid;
+
+async function syncTutto(){
+  if(!online()) return;
+  const uid = pb.authStore.model.id;
+  let local = load();
+  // 1. spinge sul server le schede locali mai sincronizzate
+  for(const s of local.filter(x => !x.sid)){
+    try{
+      const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
+      s.sid = rec.id;
+    }catch(e){ console.warn("sync push", e); }
+  }
+  store(local);
+  // 2. tira giù tutto dal server (il server vince sui record sincronizzati)
+  try{
+    const res = await pb.collection("schede").getFullList({sort:"-created"});
+    const server = res.map(r => {
+      try{ const s = JSON.parse(r.dati); s.sid = r.id; return s; }catch(e){ return null; }
+    }).filter(Boolean);
+    const unpushed = load().filter(x => !x.sid);
+    store(server.concat(unpushed));
+  }catch(e){ console.warn("sync pull", e); }
+  aggiornaLista();
+}
+
+async function syncSave(s){
+  if(!online() || !navigator.onLine) return;
+  try{
+    if(s.sid){
+      await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
+    }else{
+      const rec = await pb.collection("schede").create({user: pb.authStore.model.id, dati: JSON.stringify(s)});
+      s.sid = rec.id;
+      store(load().map(x => x.id === s.id ? s : x));
+    }
+  }catch(e){ console.warn("sync save", e); }
+}
+
+async function syncDelete(sid){
+  if(!online() || !sid || !navigator.onLine) return;
+  try{ await pb.collection("schede").delete(sid); }catch(e){ console.warn("sync del", e); }
+}
+
+/* ---- login ---- */
+let loginFatto = false;
+
+async function loginGoogle(){
+  const btn = document.getElementById("btnGoogle");
+  const msg = document.getElementById("loginMsg");
+  if(!pb){ msg.textContent = "Server non raggiungibile. Riprova più tardi."; return; }
+  btn.disabled = true; msg.textContent = "Ti reindirizzo a Google…";
+  try{
+    await pb.collection("users").authWithOAuth2({provider:"google", urlCallback:(url) => { location.href = url; }});
+    dopoLogin();
+  }catch(e){
+    btn.disabled = false;
+    msg.textContent = "Accesso non completato: " + (e.message || e);
+  }
+}
+
+function dopoLogin(){
+  if(!pb || !pb.authStore.isValid || loginFatto) return;
+  loginFatto = true;
+  document.getElementById("loginOverlay").style.display = "none";
+  const m = pb.authStore.model;
+  document.getElementById("userChip").style.display = "flex";
+  document.getElementById("userName").textContent = m.name || m.email || "Utente";
+  const deg = document.getElementById("degustatore");
+  if(deg && !deg.value.trim()) deg.value = m.name || "";
+  syncTutto();
+}
+
+function logout(){
+  if(pb) pb.authStore.clear();
+  location.reload();
+}
+
+function usaOffline(){
+  document.getElementById("loginOverlay").style.display = "none";
+}
+
 /* init */
 // Annata: opzione Blend + anni dall'anno in corso fino al 1472 (vino di Strasburgo)
 const ANNO_CORRENTE = new Date().getFullYear();
@@ -1400,6 +1520,12 @@ document.getElementById("data").valueAsDate = new Date();
 document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
 calcola();
 aggiornaLista();
+
+// login automatico se la sessione PocketBase è ancora valida (anche dopo il ritorno da Google)
+if(pb){
+  pb.authStore.onChange(() => { dopoLogin(); }, true);
+  if(!pb.authStore.isValid) document.getElementById("loginOverlay").style.display = "flex";
+}
 </script>
 </body>
 </html>
