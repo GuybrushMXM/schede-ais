@@ -207,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0.4</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.5</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
@@ -219,9 +219,17 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.4</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
+    <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;text-align:left;">
+      <input type="email" id="mailEmail" placeholder="Email" autocomplete="email" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid #554046;background:#3a2b30;color:#f5ede6;font-size:15px;box-sizing:border-box;">
+      <input type="password" id="mailPass" placeholder="Password" autocomplete="current-password" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid #554046;background:#3a2b30;color:#f5ede6;font-size:15px;box-sizing:border-box;">
+      <input type="text" id="mailName" placeholder="Nome (solo registrazione)" style="display:none;width:100%;padding:11px 12px;border-radius:10px;border:1px solid #554046;background:#3a2b30;color:#f5ede6;font-size:15px;box-sizing:border-box;">
+      <button id="mailBtn" onclick="mailAuth()" style="background:#f5ede6;color:#2a1e22;border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:600;cursor:pointer;width:100%;">Accedi</button>
+      <div style="font-size:12px;color:#8a7a72;text-align:center;"><span id="mailSwitchText">Non hai un account?</span> <a href="#" onclick="toggleMailMode();return false" id="mailSwitchLink" style="color:#d8b4b0;">Registrati</a></div>
+    </div>
     <p id="loginMsg"></p>
     <a href="#" onclick="usaOffline();return false;">Continua solo su questo dispositivo</a>
   </div>
@@ -1597,6 +1605,44 @@ function logout(){
 
 function usaOffline(){
   document.getElementById("loginOverlay").style.display = "none";
+}
+
+/* ---- accesso/registrazione con email + password (niente popup: funziona anche su icona Home iOS) ---- */
+let mailMode = "login";
+function toggleMailMode(){
+  mailMode = (mailMode === "login") ? "register" : "login";
+  const reg = (mailMode === "register");
+  document.getElementById("mailName").style.display = reg ? "" : "none";
+  document.getElementById("mailBtn").textContent = reg ? "Registrati" : "Accedi";
+  document.getElementById("mailSwitchText").textContent = reg ? "Hai già un account?" : "Non hai un account?";
+  document.getElementById("mailSwitchLink").textContent = reg ? "Accedi" : "Registrati";
+}
+async function mailAuth(){
+  const msg = document.getElementById("loginMsg");
+  if(!pb){ msg.textContent = "Server non raggiungibile. Riprova più tardi."; return; }
+  const email = document.getElementById("mailEmail").value.trim();
+  const pass = document.getElementById("mailPass").value;
+  const name = document.getElementById("mailName").value.trim();
+  if(!email || !pass){ msg.textContent = "Inserisci email e password."; return; }
+  if(pass.length < 8){ msg.textContent = "La password deve avere almeno 8 caratteri."; return; }
+  msg.textContent = "";
+  try{
+    if(mailMode === "register"){
+      const data = {email: email, password: pass, passwordConfirm: pass};
+      if(name) data.name = name;
+      await pb.collection("users").create(data);
+    }
+    await pb.collection("users").authWithPassword(email, pass);
+  }catch(e){
+    console.warn("mail auth", e);
+    if(mailMode === "register" && e && e.status === 400){
+      msg.textContent = "Questa email è già registrata: passa ad Accedi.";
+    }else{
+      msg.textContent = "Accesso non riuscito: controlla email e password.";
+    }
+    return;
+  }
+  dopoLogin();
 }
 
 /* init */
