@@ -203,7 +203,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v1.3</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">v1.4</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;max-width:68vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="logout()" title="Esci" style="border:none;background:#fff;color:var(--wine);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Esci</button>
@@ -214,7 +214,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">v1.3</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">v1.4</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -1423,7 +1423,12 @@ async function syncTutto(){
     if(!r.ok) throw new Error("HTTP " + r.status);
     const data = await r.json();
     const server = (data.items || []).map(rec => {
-      try{ const s = JSON.parse(rec.dati); s.sid = rec.id; return s; }catch(e){ return null; }
+      try{
+        const parsed = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
+        if(!parsed || typeof parsed !== "object") return null;
+        parsed.sid = rec.id;
+        return parsed;
+      }catch(e){ return null; }
     }).filter(Boolean);
     const unpushed = load().filter(x => !x.sid);
     store(server.concat(unpushed));
