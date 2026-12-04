@@ -204,7 +204,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.1</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
@@ -216,7 +216,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.1</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -1412,13 +1412,28 @@ async function syncTutto(){
   syncMsg("☁️ sincronizzazione…");
   const uid = pb.authStore.model.id;
   let local = load();
-  // 1. spinge sul server le schede locali mai sincronizzate
+  // 1. spinge sul server TUTTE le schede locali: crea le nuove, aggiorna le esistenti
   let errori = [];
   for(const s of local.filter(x => !x.sid)){
     try{
       const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
       s.sid = rec.id;
     }catch(e){ console.warn("sync push", e); errori.push(e); }
+  }
+  for(const s of local.filter(x => x.sid)){
+    try{
+      await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
+    }catch(e){
+      if(e && e.status === 404){
+        // il record non esiste più sul server: lo ricrea
+        try{
+          const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
+          s.sid = rec.id;
+        }catch(e2){ console.warn("sync re-create", e2); errori.push(e2); }
+      }else{
+        console.warn("sync update", e); errori.push(e);
+      }
+    }
   }
   store(local);
   // 2. tira giù tutto dal server (il server vince sui record sincronizzati)
