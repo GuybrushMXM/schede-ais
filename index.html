@@ -207,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0.2</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.3</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
@@ -219,7 +219,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.2</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.3</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -823,6 +823,11 @@ function store(a){
   }
 }
 
+/* tombe delle cancellazioni: sids eliminati su questo dispositivo ma forse non ancora sul server */
+const KEY_DEL = "ais_cancellate";
+function loadDel(){ try{ return JSON.parse(localStorage.getItem(KEY_DEL) || "[]"); }catch(e){ return []; } }
+function storeDel(a){ try{ localStorage.setItem(KEY_DEL, JSON.stringify(a)); }catch(e){} }
+
 const REQ = [
   ["degustatore","Degustatore"],["data","Data"],["ora","Ora"],
   ["tipologia","Tipologia vino"],["denominazione","Denominazione vino"],
@@ -833,7 +838,7 @@ const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione
 const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicita","sapidita"];
 
 function raccogli(){
-  const s = {id: Date.now(), salvata: new Date().toISOString()};
+  const s = {id: Date.now(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
   ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => s[k] = document.getElementById(k).value);
   if(s.annata === "Blend")
     s.annata = "Blend: " + blendSel.slice().sort((a, b) => a - b).join(", ");
@@ -1220,13 +1225,18 @@ function elimina(id){
   if(!confirm("Eliminare questa scheda?")) return;
   const rec = load().find(x => x.id === id);
   store(load().filter(x => x.id !== id));
-  if(rec && rec.sid) syncDelete(rec.sid);
+  if(rec && rec.sid){
+    storeDel(loadDel().concat(rec.sid)); // tomba: ricorda la cancellazione per gli altri dispositivi
+    syncDelete(rec.sid);
+  }
   aggiornaLista();
 }
 
 function cancellaTutto(){
   if(!confirm("Eliminare TUTTE le schede salvate?")) return;
-  load().forEach(s => { if(s.sid) syncDelete(s.sid); });
+  const sids = load().map(s => s.sid).filter(Boolean);
+  storeDel(loadDel().concat(sids));
+  sids.forEach(sid => syncDelete(sid));
   localStorage.removeItem(KEY);
   aggiornaLista();
 }
@@ -1430,56 +1440,103 @@ function syncErrore(dove, e){
   }
 }
 
+let syncInCorso = false;
 async function syncTutto(){
-  if(!online()) return;
-  syncMsg("☁️ sincronizzazione…");
-  const uid = pb.authStore.model.id;
-  let local = load();
-  // 1. spinge sul server TUTTE le schede locali: crea le nuove, aggiorna le esistenti
-  let errori = [];
-  for(const s of local.filter(x => !x.sid)){
+  if(!online() || syncInCorso) return;
+  syncInCorso = true;
+  try{
+    syncMsg("☁️ sincronizzazione…");
+    const uid = pb.authStore.model.id;
+    let errori = [];
+
+    // 0. ritenta le cancellazioni rimaste pendenti (es. fatte mentre si era offline)
+    for(const sid of loadDel().slice()){
+      try{
+        await pb.collection("schede").delete(sid);
+        storeDel(loadDel().filter(x => x !== sid));
+      }catch(e){ /* ancora non riuscita: riprova alla prossima sync */ }
+    }
+
+    // 1. tira giù tutto dal server (confronto per-scheda: vince la copia con timestamp più recente)
+    let serverRecs = [];
     try{
-      const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
-      s.sid = rec.id;
-    }catch(e){ console.warn("sync push", e); errori.push(e); }
-  }
-  for(const s of local.filter(x => x.sid)){
-    try{
-      await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
+      const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200", {headers:{Authorization:"Bearer " + pb.authStore.token}});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      serverRecs = (await r.json()).items || [];
     }catch(e){
-      if(e && e.status === 404){
-        // il record non esiste più sul server: lo ricrea
+      console.warn("sync pull", e);
+      syncErrore("download", e);
+      return;
+    }
+    const server = new Map();
+    serverRecs.forEach(rec => {
+      try{
+        const parsed = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
+        if(!parsed || typeof parsed !== "object") return;
+        parsed.sid = rec.id;
+        server.set(rec.id, parsed);
+      }catch(e){}
+    });
+
+    // 2. per ogni scheda locale: crea sul server, aggiorna, adotta la versione remota o elimina
+    const risultato = [];
+    const visti = new Set();
+    const cancellate = loadDel();
+    for(const s of load()){
+      if(!s.sid){
+        // nuova scheda: creala sul server
         try{
           const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
           s.sid = rec.id;
-        }catch(e2){ console.warn("sync re-create", e2); errori.push(e2); }
+        }catch(e){ console.warn("sync push", e); errori.push(e); }
+        risultato.push(s);
+        continue;
+      }
+      const srv = server.get(s.sid);
+      if(!srv){
+        if(cancellate.indexOf(s.sid) >= 0) continue; // eliminata da un altro dispositivo: toglila anche qui
+        // il record manca sul server: ricreala
+        try{
+          const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
+          s.sid = rec.id;
+        }catch(e){ console.warn("sync re-create", e); errori.push(e); }
+        risultato.push(s);
+        continue;
+      }
+      visti.add(s.sid);
+      if((srv.aggiornata || "") > (s.aggiornata || "")){
+        // il server ha la versione più recente: adottala
+        risultato.push(srv);
       }else{
-        console.warn("sync update", e); errori.push(e);
+        // la copia locale è più recente (o uguale): spingila sul server
+        try{
+          await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
+        }catch(e){
+          console.warn("sync update", e); errori.push(e);
+        }
+        risultato.push(s);
       }
     }
-  }
-  store(local);
-  // 2. tira giù tutto dal server (il server vince sui record sincronizzati)
-  try{
-    const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200", {headers:{Authorization:"Bearer " + pb.authStore.token}});
-    if(!r.ok) throw new Error("HTTP " + r.status);
-    const data = await r.json();
-    const server = (data.items || []).map(rec => {
-      try{
-        const parsed = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
-        if(!parsed || typeof parsed !== "object") return null;
-        parsed.sid = rec.id;
-        return parsed;
-      }catch(e){ return null; }
-    }).filter(Boolean);
-    const unpushed = load().filter(x => !x.sid);
-    store(server.concat(unpushed));
+
+    // 3. schede presenti solo sul server: portale in locale, salvo che siano state cancellate qui
+    const ancoraPendenti = loadDel();
+    server.forEach((srv, sid) => {
+      if(visti.has(sid) || risultato.some(x => x.sid === sid)) return;
+      if(ancoraPendenti.indexOf(sid) >= 0){
+        pb.collection("schede").delete(sid)
+          .then(() => storeDel(loadDel().filter(x => x !== sid)))
+          .catch(() => {});
+        return;
+      }
+      risultato.push(srv);
+    });
+
+    store(risultato);
     const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
     if(errori.length) syncErrore("caricamento schede", errori[0]);
     else syncMsg("☁️ aggiornato alle " + ora, true);
-  }catch(e){
-    console.warn("sync pull", e);
-    syncErrore("download", e);
+  }finally{
+    syncInCorso = false;
   }
   aggiornaLista();
 }
@@ -1501,8 +1558,12 @@ async function syncSave(s){
 }
 
 async function syncDelete(sid){
-  if(!online() || !sid || !navigator.onLine) return;
-  try{ await pb.collection("schede").delete(sid); }catch(e){ console.warn("sync del", e); }
+  if(!online() || !sid) return;
+  if(!navigator.onLine) return;
+  try{
+    await pb.collection("schede").delete(sid);
+    storeDel(loadDel().filter(x => x !== sid));
+  }catch(e){ console.warn("sync del", e); }
 }
 
 /* ---- login ---- */
@@ -1615,6 +1676,11 @@ if(pb){
   pb.authStore.onChange(() => { dopoLogin(); }, true);
   if(!pb.authStore.isValid) document.getElementById("loginOverlay").style.display = "flex";
 }
+
+// sincronizzazione automatica: quando la pagina torna visibile/in primo piano e ogni 45 secondi
+window.addEventListener("focus", () => syncTutto());
+document.addEventListener("visibilitychange", () => { if(!document.hidden) syncTutto(); });
+setInterval(() => { if(!document.hidden) syncTutto(); }, 45000);
 </script>
 </body>
 </html>
