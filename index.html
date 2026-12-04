@@ -207,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0.3</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.4</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
@@ -219,7 +219,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.3</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.4</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -313,7 +313,6 @@
 <div id="scarica" class="page active">
   <button class="btn btn-primary" style="margin-top:0;" onclick="nuovaScheda()">＋ Nuova scheda</button>
   <div id="listaSchede"></div>
-  <button class="btn btn-soft" onclick="esportaJSON()">⬇️ Esporta tutto (JSON)</button>
   <button class="btn btn-danger" onclick="cancellaTutto()">🗑 Cancella tutto</button>
 </div>
 
@@ -1241,15 +1240,6 @@ function cancellaTutto(){
   aggiornaLista();
 }
 
-function esportaJSON(){
-  const a = load();
-  if(!a.length){ alert("Nessuna scheda da esportare."); return; }
-  const blob = new Blob([JSON.stringify(a, null, 2)], {type:"application/json"});
-  const u = URL.createObjectURL(blob);
-  const aEl = document.createElement("a");
-  aEl.href = u; aEl.download = "schede_ais.json"; aEl.click();
-  URL.revokeObjectURL(u);
-}
 
 /* ================= NAVIGAZIONE ================= */
 function showTab(id, btn){
