@@ -331,7 +331,7 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.26.0/dist/pocketbase.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.29.0/dist/pocketbase.umd.js"></script>
 <script>
 /* ================= DATI ================= */
 const VOTI = ["10","9","8","7"];
@@ -1393,9 +1393,10 @@ async function syncTutto(){
   store(local);
   // 2. tira giù tutto dal server (il server vince sui record sincronizzati)
   try{
-    const res = await pb.collection("schede").getFullList({sort:"-created"});
-    const server = res.map(r => {
-      try{ const s = JSON.parse(r.dati); s.sid = r.id; return s; }catch(e){ return null; }
+    const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200", {headers:{Authorization:"Bearer " + pb.authStore.token}});
+    const data = await r.json();
+    const server = (data.items || []).map(rec => {
+      try{ const s = JSON.parse(rec.dati); s.sid = rec.id; return s; }catch(e){ return null; }
     }).filter(Boolean);
     const unpushed = load().filter(x => !x.sid);
     store(server.concat(unpushed));
@@ -1428,13 +1429,16 @@ async function loginGoogle(){
   const btn = document.getElementById("btnGoogle");
   const msg = document.getElementById("loginMsg");
   if(!pb){ msg.textContent = "Server non raggiungibile. Riprova più tardi."; return; }
-  btn.disabled = true; msg.textContent = "Ti reindirizzo a Google…";
+  btn.disabled = true; msg.textContent = "Si apre la finestra di Google…";
   try{
-    await pb.collection("users").authWithOAuth2({provider:"google", urlCallback:(url) => { location.href = url; }});
+    await pb.collection("users").authWithOAuth2({provider:"google"});
     dopoLogin();
   }catch(e){
     btn.disabled = false;
-    msg.textContent = "Accesso non completato: " + (e.message || e);
+    const err = (e && (e.message || e)).toString();
+    msg.textContent = err.match(/interrupted|popup|closed|Abort/i)
+      ? "Finestra chiusa o bloccata: autorizza i popup per questo sito e riprova."
+      : "Accesso non completato: " + err;
   }
 }
 
