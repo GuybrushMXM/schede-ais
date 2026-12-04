@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Schede AIS</title>
 <style>
   :root{
@@ -204,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0.1</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.2</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
@@ -216,7 +219,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.1</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.2</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -797,8 +800,28 @@ function prendiPosizione(btn){
 
 /* ================= STORAGE ================= */
 const KEY = "ais_schede";
-const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
-const store = a => localStorage.setItem(KEY, JSON.stringify(a));
+let storeErroreMostrato = false;
+function load(){
+  try{ return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+  catch(e){ return []; }
+}
+function store(a){
+  try{
+    localStorage.setItem(KEY, JSON.stringify(a));
+    return true;
+  }catch(e){
+    if(!storeErroreMostrato){
+      storeErroreMostrato = true;
+      alert("⚠️ Salvataggio locale non riuscito su questo dispositivo.\n\n" +
+        "Cause più comuni su iPhone:\n" +
+        "• spazio di archiviazione del sito esaurito (foto grandi in base64)\n" +
+        "• navigazione in modalità privata\n\n" +
+        "Dettaglio tecnico: " + (e && e.name ? e.name + " – " : "") + (e && e.message ? e.message : e));
+    }
+    console.warn("store fallito", e);
+    return false;
+  }
+}
 
 const REQ = [
   ["degustatore","Degustatore"],["data","Data"],["ora","Ora"],
