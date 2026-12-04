@@ -203,18 +203,18 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">v1.1</span></h1>
-  <div id="userChip" style="display:none;align-items:center;gap:6px;">
-    <span id="userName" style="font-size:12px;color:var(--wine);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-    <button onclick="logout()" title="Esci" style="border:none;background:var(--wine);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;">Esci</button>
-    <small id="syncStatus" style="flex-basis:100%;text-align:center;font-size:10px;line-height:1.2;"></small>
+  <h1>🍷 Schede AIS <span class="ver">v1.3</span></h1>
+  <div id="userChip" style="display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;max-width:68vw;">
+    <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
+    <button onclick="logout()" title="Esci" style="border:none;background:#fff;color:var(--wine);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Esci</button>
+    <small id="syncStatus" style="flex-basis:100%;text-align:center;font-size:10px;line-height:1.3;"></small>
   </div>
 </header>
 
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">v1.1</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">v1.3</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <p id="loginMsg"></p>
@@ -892,7 +892,7 @@ function salvaScheda(){
     if(cambiati.length){
       // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
       const a = load(); a.unshift(s); store(a);
-      syncSave(s);
+      syncTutto();
       exitEdit();
       aggiornaLista();
       alert("Dati generali modificati (" + cambiati.join(", ") + "): creata NUOVA scheda ✔ Quella precedente resta invariata.");
@@ -902,14 +902,14 @@ function salvaScheda(){
       s.sid = old ? old.sid : null;
       s.salvata = old ? old.salvata : s.salvata;  // data e ora originali restano
       store(load().map(x => x.id === editingId ? s : x));
-      syncSave(s);
+      syncTutto();
       exitEdit();
       aggiornaLista();
       alert("Scheda aggiornata ✔");
     }
   } else {
     const a = load(); a.unshift(s); store(a);
-    syncSave(s);
+    syncTutto();
     aggiornaLista();
     alert("Scheda salvata ✔");
   }
@@ -1389,7 +1389,18 @@ function syncMsg(t, ok){
   const el = document.getElementById("syncStatus");
   if(!el) return;
   el.textContent = t || "";
-  el.style.color = ok === false ? "#c0392b" : "#3a7d44";
+  el.style.color = ok === false ? "#ffcf9e" : "#c8f0c8";
+  el.style.fontWeight = ok === false ? "700" : "400";
+}
+
+let syncErrMostrato = false;
+function syncErrore(dove, e){
+  const testo = errTesto(e);
+  syncMsg("⚠️ " + dove + ": " + testo, false);
+  if(!syncErrMostrato){
+    syncErrMostrato = true;
+    setTimeout(() => alert("Problema di sincronizzazione (" + dove + "):\n\n" + testo + "\n\nMandami questo messaggio così lo sistemo subito."), 400);
+  }
 }
 
 async function syncTutto(){
@@ -1403,7 +1414,7 @@ async function syncTutto(){
     try{
       const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
       s.sid = rec.id;
-    }catch(e){ console.warn("sync push", e); errori.push(errTesto(e)); }
+    }catch(e){ console.warn("sync push", e); errori.push(e); }
   }
   store(local);
   // 2. tira giù tutto dal server (il server vince sui record sincronizzati)
@@ -1417,10 +1428,11 @@ async function syncTutto(){
     const unpushed = load().filter(x => !x.sid);
     store(server.concat(unpushed));
     const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
-    syncMsg(errori.length ? "⚠️ " + errori[0] : "☁️ aggiornato alle " + ora, errori.length ? false : true);
+    if(errori.length) syncErrore("caricamento schede", errori[0]);
+    else syncMsg("☁️ aggiornato alle " + ora, true);
   }catch(e){
     console.warn("sync pull", e);
-    syncMsg("⚠️ sync: " + errTesto(e), false);
+    syncErrore("download", e);
   }
   aggiornaLista();
 }
@@ -1437,7 +1449,7 @@ async function syncSave(s){
     }
   }catch(e){
     console.warn("sync save", e);
-    syncMsg("⚠️ salvataggio: " + errTesto(e), false);
+    syncErrore("salvataggio", e);
   }
 }
 
@@ -1472,7 +1484,9 @@ function dopoLogin(){
   document.getElementById("loginOverlay").style.display = "none";
   const m = pb.authStore.model;
   document.getElementById("userChip").style.display = "flex";
-  document.getElementById("userName").textContent = (m.name || m.email || "Utente") + (m.email ? " (" + m.email + ")" : "");
+  const nome = m.name || m.email || "Utente";
+  document.getElementById("userName").innerHTML =
+    nome + (m.email ? ` <span style="font-weight:400;font-size:11px;color:#fff;">(${m.email})</span>` : "");
   const deg = document.getElementById("degustatore");
   if(deg && !deg.value.trim()) deg.value = m.name || "";
   syncTutto();
