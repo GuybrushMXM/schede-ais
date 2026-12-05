@@ -29,7 +29,7 @@
   header p{margin:2px 0 0; font-size:12px; opacity:.8;}
   .tabs{display:flex; gap:8px; padding:12px 14px 0;}
   .tab{
-    flex:1; padding:10px; text-align:center; border-radius:10px 10px 0 0;
+    flex:1; min-width:0; overflow:hidden; padding:10px; text-align:center; border-radius:10px 10px 0 0;
     background:#e9e0d7; color:var(--muted); font-weight:600; font-size:14px;
     border:none; cursor:pointer;
   }
@@ -171,7 +171,8 @@
     display:flex; align-items:center; justify-content:center;
   }
   .collbody{margin-top:14px;}
-  .tabscheda{display:flex; align-items:center; gap:5px; white-space:nowrap;}
+  .tabscheda{display:flex; align-items:center; gap:5px; white-space:nowrap; min-width:0; overflow:hidden;}
+  .tabtitle{flex:1; min-width:0; display:block; overflow:hidden; text-overflow:ellipsis;}
   .tabx{
     display:inline-flex; align-items:center; justify-content:center;
     width:18px; height:18px; border-radius:50%; background:rgba(0,0,0,.13);
@@ -207,7 +208,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.1.4</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.1.5</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -232,7 +233,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.4</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -287,6 +288,8 @@
       </div>
       <div><label>Titolo alc. %</label><select id="titolo"><option value="">—</option></select></div>
       <div><label>Prezzo (€)</label><input id="prezzo" type="number" step="0.01" min="0" placeholder="0.00"></div>
+      <div><label>Cantina</label><input id="cantina" placeholder="es. Antinori"></div>
+      <div><label>Nome di fantasia vino</label><input id="nomeFantasia" placeholder="es. Tignanello"></div>
       <div><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*"></div>
     </div>
     <img id="fotoPreview" alt="Foto bottiglia">
@@ -323,7 +326,7 @@
     </div>
     <div class="collbody" id="bodyPunti" style="display:none;">
       <div id="puntiForm"></div>
-      <div id="quickFill" style="margin:12px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted);"></div>
+      <div id="quickFill" style="margin:12px 0;display:flex;flex-wrap:nowrap;align-items:center;gap:10px;"></div>
       <div class="total"><span>PUNTEGGIO TOTALE</span><span id="totale">100</span></div>
       <div style="font-size:12px;color:var(--muted);margin:-4px 0 10px;text-align:right;">Proiezione finale (in base ai voti assegnati): <b id="proiezione" style="color:var(--wine);">—</b> / 100</div>
       <button class="btn btn-soft" onclick="azzeraPunti()">Azzera scheda valutazione a punti</button>
@@ -516,8 +519,9 @@ function renderPunti(){
   });
   document.getElementById("puntiForm").innerHTML = h;
   const qf = document.getElementById("quickFill");
-  if(qf) qf.innerHTML = VOTI.map(v =>
-    `<button type="button" class="vbox" title="Assegna voto ${v} a tutti i voti non ancora assegnati" onclick="riempiVoti('${v}')" style="min-width:38px;">${parseFloat(v)*10}</button>`).join(" ");
+  if(qf) qf.innerHTML = '<div style="flex:0 0 46%;"></div><div style="flex:0 0 42px;"></div><div class="vboxes">' +
+    VOTI.map(v =>
+    `<button type="button" class="vbox" title="Assegna voto ${v} a tutti i voti non ancora assegnati" onclick="riempiVoti('${v}')" style="min-width:38px;">${parseFloat(v)*10}</button>`).join("") + '</div>';
 }
 
 function vota(id, v){
@@ -928,7 +932,7 @@ const REQ = [
   ["annata","Annata"],["titolo","Titolo alc. %"]
 ];
 
-const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"];
+const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","cantina","nomeFantasia"];
 const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicita","sapidita"];
 
 function raccogli(){
@@ -1391,6 +1395,13 @@ function titoloScheda(den, ann, camp){
   return [den, ann || "", camp ? "camp. " + camp : ""].filter(Boolean).join(" - ");
 }
 
+function aggiornaStileTab(){
+  const tabs = document.querySelectorAll("#tabBar .tab");
+  const n = tabs.length;
+  const fs = n <= 3 ? 14 : n === 4 ? 13 : n === 5 ? 12 : 11;
+  tabs.forEach(t => { t.style.fontSize = fs + "px"; });
+}
+
 function aggiornaTitoloTab(){
   if(!currentTab) return;
   const tab = document.getElementById("tab_" + currentTab);
@@ -1477,6 +1488,7 @@ function apriNuovaTab(st, titolo){
   tab.innerHTML = `<span class="tabtitle">${titolo}</span><span class="tabx" onclick="chiudiTabScheda(event,'${key}')">✕</span>`;
   tab.onclick = function(ev){ if(ev.target.classList.contains("tabx")) return; attivaTabScheda(key); };
   document.getElementById("tabBar").appendChild(tab);
+  aggiornaStileTab();
   attivaTabScheda(key);
 }
 
@@ -1486,6 +1498,7 @@ function chiudiTabScheda(ev, key){
   delete schedeAperte[key];
   const t = document.getElementById("tab_" + key);
   if(t) t.remove();
+  aggiornaStileTab();
   if(currentTab === key){
     const rimaste = Object.keys(schedeAperte);
     if(rimaste.length) attivaTabScheda(rimaste[rimaste.length - 1]);
