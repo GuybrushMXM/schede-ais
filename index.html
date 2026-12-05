@@ -207,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.1.0</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.1.1</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -232,7 +232,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.0</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.1</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -787,9 +787,29 @@ document.getElementById("foto").addEventListener("change", e => {
   if(!f) return;
   const r = new FileReader();
   r.onload = ev => {
-    fotoBase64 = ev.target.result;
-    const img = document.getElementById("fotoPreview");
-    img.src = fotoBase64; img.style.display = "block";
+    const img = new Image();
+    img.onload = () => {
+      // ridimensiona e comprimi: max 1280px lato lungo, JPEG ~82%
+      const MAX = 1280;
+      let w = img.width, h = img.height;
+      if(w > MAX || h > MAX){
+        if(w >= h){ h = Math.round(h * MAX / w); w = MAX; }
+        else { w = Math.round(w * MAX / h); h = MAX; }
+      }
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      fotoBase64 = c.toDataURL("image/jpeg", 0.82);
+      const pv = document.getElementById("fotoPreview");
+      pv.src = fotoBase64; pv.style.display = "block";
+    };
+    img.onerror = () => {
+      // fallback: se il file non si decodifica, tieni l'originale
+      fotoBase64 = ev.target.result;
+      const pv = document.getElementById("fotoPreview");
+      pv.src = fotoBase64; pv.style.display = "block";
+    };
+    img.src = ev.target.result;
   };
   r.readAsDataURL(f);
 });
