@@ -207,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.1.1</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.1.4</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -232,7 +232,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.1</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.4</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -290,6 +290,7 @@
       <div><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*"></div>
     </div>
     <img id="fotoPreview" alt="Foto bottiglia">
+    <button type="button" id="btnRimuoviFoto" onclick="rimuoviFoto()" style="display:none;margin-top:6px;border:1px solid #c9b8b0;background:transparent;color:#8a7a72;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;">🗑 Rimuovi foto</button>
   </div>
 
   <div class="card coll">
@@ -322,7 +323,9 @@
     </div>
     <div class="collbody" id="bodyPunti" style="display:none;">
       <div id="puntiForm"></div>
+      <div id="quickFill" style="margin:12px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted);"></div>
       <div class="total"><span>PUNTEGGIO TOTALE</span><span id="totale">100</span></div>
+      <div style="font-size:12px;color:var(--muted);margin:-4px 0 10px;text-align:right;">Proiezione finale (in base ai voti assegnati): <b id="proiezione" style="color:var(--wine);">—</b> / 100</div>
       <button class="btn btn-soft" onclick="azzeraPunti()">Azzera scheda valutazione a punti</button>
     </div>
   </div>
@@ -505,13 +508,16 @@ function renderPunti(){
               <div class="lbl">${label}</div>
               <div class="peso">${String(peso).replace(".",",")}</div>
               <div class="vboxes">` +
-              VOTI.map(v => `<button type="button" class="vbox" id="vb_${id}_${v}" onclick="vota('${id}','${v}')">${v}</button>`).join("") +
+              VOTI.map(v => `<button type="button" class="vbox" id="vb_${id}_${v}" onclick="vota('${id}','${v}')" title="Voto ${v}">${v}</button>`).join("") +
             `</div>
             <input type="hidden" id="${id}">
             </div>`;
     });
   });
   document.getElementById("puntiForm").innerHTML = h;
+  const qf = document.getElementById("quickFill");
+  if(qf) qf.innerHTML = VOTI.map(v =>
+    `<button type="button" class="vbox" title="Assegna voto ${v} a tutti i voti non ancora assegnati" onclick="riempiVoti('${v}')" style="min-width:38px;">${parseFloat(v)*10}</button>`).join(" ");
 }
 
 function vota(id, v){
@@ -520,6 +526,28 @@ function vota(id, v){
   VOTI.forEach(x => document.getElementById("vb_" + id + "_" + x).classList.toggle("on", hid.value === x));
   document.getElementById("row_" + id).classList.remove("miss");
   calcola();
+}
+
+function riempiVoti(v){
+  let n = 0;
+  PUNTI.forEach(g => g.voci.forEach(([id]) => {
+    const hid = document.getElementById(id);
+    if(hid && !hid.value){ hid.value = v; n++; document.getElementById("row_" + id).classList.remove("miss"); }
+  }));
+  sincronizzaBottoniVoti();
+  calcola();
+  if(!n) alert("Tutti i voti sono già assegnati.");
+}
+function sincronizzaBottoniVoti(){
+  PUNTI.forEach(g => g.voci.forEach(([id]) => {
+    const hid = document.getElementById(id);
+    if(!hid) return;
+    const cur = hid.value;
+    VOTI.forEach(x => {
+      const b = document.getElementById("vb_" + id + "_" + x);
+      if(b) b.classList.toggle("on", cur === x);
+    });
+  }));
 }
 
 function renderDesc(target, campi){
@@ -770,14 +798,22 @@ function showInfo(key){
 function closeInfo(){ document.getElementById("infoModal").classList.remove("open"); }
 
 /* ================= PUNTEGGIO ================= */
+let punteggioAttuale = 0;
+function fmtNum(n){
+  return (Math.round(n * 10) / 10).toString().replace(".", ",");
+}
 function calcola(){
-  let tot = 0, vuoti = 0;
+  let tot = 0, pesoDato = 0, vuoti = 0;
   PUNTI.forEach(g => g.voci.forEach(([id,label,peso]) => {
     const raw = document.getElementById(id).value;
     if(!raw){ vuoti++; return; }
-    tot += parseInt(raw) * peso;
+    tot += parseFloat(raw) * peso;
+    pesoDato += peso;
   }));
-  document.getElementById("totale").textContent = vuoti ? "—" : Math.round(tot);
+  punteggioAttuale = tot;
+  document.getElementById("totale").textContent = (vuoti ? fmtNum(tot) + " / 100 (parziale)" : fmtNum(tot));
+  const pr = document.getElementById("proiezione");
+  if(pr) pr.textContent = pesoDato ? fmtNum(tot / pesoDato * 10) : "—";
 }
 
 /* ================= FOTO ================= */
@@ -802,17 +838,34 @@ document.getElementById("foto").addEventListener("change", e => {
       fotoBase64 = c.toDataURL("image/jpeg", 0.82);
       const pv = document.getElementById("fotoPreview");
       pv.src = fotoBase64; pv.style.display = "block";
+      aggiornaBtnFoto();
     };
     img.onerror = () => {
       // fallback: se il file non si decodifica, tieni l'originale
       fotoBase64 = ev.target.result;
       const pv = document.getElementById("fotoPreview");
       pv.src = fotoBase64; pv.style.display = "block";
+      aggiornaBtnFoto();
     };
     img.src = ev.target.result;
   };
   r.readAsDataURL(f);
 });
+
+function aggiornaBtnFoto(){
+  const b = document.getElementById("btnRimuoviFoto");
+  if(b) b.style.display = fotoBase64 ? "" : "none";
+}
+function rimuoviFoto(){
+  if(!fotoBase64) return;
+  if(!confirm("Rimuovere la foto da questa scheda?")) return;
+  fotoBase64 = "";
+  const fi = document.getElementById("foto");
+  if(fi) fi.value = "";
+  const pv = document.getElementById("fotoPreview");
+  if(pv){ pv.src = ""; pv.style.display = "none"; }
+  aggiornaBtnFoto();
+}
 
 /* ================= GPS ================= */
 function prendiPosizione(btn){
@@ -1079,19 +1132,21 @@ function pdfInfo(s){
 }
 
 function pdfTabellaPunti(s){
-  let h = `<tr><th style="text-align:left; width:34%;">OGNI PASSAGGIO VA VALUTATO IN RIFERIMENTO ALLA CATEGORIA DI APPARTENENZA DEL VINO</th><th>10</th><th>9</th><th>8</th><th>7</th><th>Peso</th></tr>`;
+  let h = `<tr><th style="text-align:left; width:30%;">OGNI PASSAGGIO VA VALUTATO IN RIFERIMENTO ALLA CATEGORIA DI APPARTENENZA DEL VINO</th>` +
+    VOTI.map(v => `<th>${v.replace(".",",")}</th>`).join("") + `<th>Peso</th></tr>`;
   PUNTI.forEach(g => {
-    h += `<tr><td colspan="6" class="grp">${g.cat}</td></tr>`;
+    h += `<tr><td colspan="${VOTI.length + 2}" class="grp">${g.cat}</td></tr>`;
     g.voci.forEach(([id,label,peso]) => {
       const v = s[id];
-      let c10="",c9="",c8="",c7="";
-      if(v==="10") c10="✗"; else if(v==="9") c9="✗"; else if(v==="8") c8="✗";
-      else if(v==="7") c7="✗";
-      h += `<tr><td>${label}</td><td class="cx">${c10}</td><td class="cx">${c9}</td><td class="cx">${c8}</td><td class="cx">${c7}</td><td class="cx">${String(peso).replace(".",",")}</td></tr>`;
+      h += `<tr><td>${label}</td>` +
+        VOTI.map(x => `<td class="cx">${v === x ? "✗" : ""}</td>`).join("") +
+        `<td class="cx">${String(peso).replace(".",",")}</td></tr>`;
     });
   });
-  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="5"></td></tr>`;
-  h += `<tr><td class="grp">VALORE A COLONNA PIENA (SOLO PER IL CALCOLO RAPIDO)</td><td class="cx">100</td><td class="cx">90</td><td class="cx">80</td><td class="cx">70</td><td class="cx" style="color:#000; font-weight:bold; font-size:12px;">${s.punteggio}</td></tr>`;
+  h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="${VOTI.length + 1}"></td></tr>`;
+  h += `<tr><td class="grp">VALORE A COLONNA PIENA (SOLO PER IL CALCOLO RAPIDO)</td>` +
+    VOTI.map(v => `<td class="cx">${parseFloat(v)*10}</td>`).join("") +
+    `<td class="cx" style="color:#000; font-weight:bold; font-size:12px;">${s.punteggio}</td></tr>`;
   return h;
 }
 
@@ -1384,6 +1439,7 @@ function applicaStato(st){
   const img = document.getElementById("fotoPreview");
   if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
   else img.style.display = "none";
+  aggiornaBtnFoto();
   sincronizzaBottoni();
   puntiAperta = !!st.puntiAperta;
   descAperta = !!st.descAperta;
