@@ -207,7 +207,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0.5</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.7</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
@@ -219,7 +219,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.5</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.7</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -229,6 +229,7 @@
       <input type="text" id="mailName" placeholder="Nome (solo registrazione)" style="display:none;width:100%;padding:11px 12px;border-radius:10px;border:1px solid #554046;background:#3a2b30;color:#f5ede6;font-size:15px;box-sizing:border-box;">
       <button id="mailBtn" onclick="mailAuth()" style="background:#f5ede6;color:#2a1e22;border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:600;cursor:pointer;width:100%;">Accedi</button>
       <div style="font-size:12px;color:#8a7a72;text-align:center;"><span id="mailSwitchText">Non hai un account?</span> <a href="#" onclick="toggleMailMode();return false" id="mailSwitchLink" style="color:#d8b4b0;">Registrati</a></div>
+      <div style="font-size:12px;text-align:center;"><a href="#" onclick="mailReset();return false" style="color:#8a7a72;">Password dimenticata?</a></div>
     </div>
     <p id="loginMsg"></p>
     <a href="#" onclick="usaOffline();return false;">Continua solo su questo dispositivo</a>
@@ -1635,7 +1636,10 @@ async function mailAuth(){
     await pb.collection("users").authWithPassword(email, pass);
   }catch(e){
     console.warn("mail auth", e);
-    if(mailMode === "register" && e && e.status === 400){
+    const blob = JSON.stringify(e && e.data ? e.data : {}) + " " + (e && e.message ? e.message : "");
+    if(/verif/i.test(blob)){
+      msg.innerHTML = 'Devi verificare l\'email: ti abbiamo inviato il link di attivazione. Controlla anche la cartella <b>SPAM</b>. <a href="#" onclick="mailVerify();return false" style="color:#d8b4b0;">Reinvia la mail</a>';
+    }else if(mailMode === "register" && e && e.status === 400){
       msg.textContent = "Questa email è già registrata: passa ad Accedi.";
     }else{
       msg.textContent = "Accesso non riuscito: controlla email e password.";
@@ -1643,6 +1647,34 @@ async function mailAuth(){
     return;
   }
   dopoLogin();
+}
+
+async function mailVerify(){
+  const msg = document.getElementById("loginMsg");
+  const email = document.getElementById("mailEmail").value.trim();
+  if(!email){ msg.textContent = "Scrivi prima la tua email nel campo qui sopra."; return; }
+  try{
+    await pb.collection("users").requestVerification(email);
+    msg.innerHTML = "Email di verifica reinviata: controlla la casella, inclusa la cartella <b>SPAM</b>.";
+  }catch(e){
+    console.warn("verify", e);
+    msg.textContent = "Invio non riuscito: riprova tra poco.";
+  }
+}
+
+async function mailReset(){
+  const msg = document.getElementById("loginMsg");
+  if(!pb){ msg.textContent = "Server non raggiungibile. Riprova più tardi."; return; }
+  const email = document.getElementById("mailEmail").value.trim();
+  if(!email){ msg.textContent = "Scrivi prima la tua email nel campo qui sopra."; return; }
+  msg.textContent = "";
+  try{
+    await pb.collection("users").requestPasswordReset(email);
+    msg.textContent = "Email di reimpostazione inviata: controlla la casella (anche nello spam).";
+  }catch(e){
+    console.warn("reset", e);
+    msg.textContent = "Invio non riuscito: riprova tra poco.";
+  }
 }
 
 /* init */
