@@ -207,11 +207,12 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.0.7</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.0.9</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <span id="userName" style="font-size:12px;color:#fff;font-weight:600;overflow-wrap:anywhere;"></span>
     <button onclick="syncTutto()" title="Sincronizza ora" style="border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Sincronizza</button>
     <button onclick="logout()" title="Esci" style="border:none;background:#fff;color:var(--wine);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Esci</button>
+    <button onclick="eliminaAccount()" title="Elimina il tuo account e tutti i tuoi dati" style="border:1px solid #e8a0a8;background:transparent;color:#e8a0a8;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Elimina account</button>
     <small id="syncStatus" style="flex-basis:100%;text-align:right;font-size:10px;line-height:1.3;"></small>
   </div>
 </header>
@@ -219,7 +220,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.7</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.0.9</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1440,8 +1441,16 @@ function syncErrore(dove, e){
 }
 
 let syncInCorso = false;
+function utenteVerificato(){
+  const m = pb && pb.authStore.model;
+  return !!(m && m.verified);
+}
 async function syncTutto(){
   if(!online() || syncInCorso) return;
+  if(!utenteVerificato()){
+    syncMsg("conferma la tua email per attivare la sincronizzazione", false);
+    return;
+  }
   syncInCorso = true;
   try{
     syncMsg("☁️ sincronizzazione…");
@@ -1542,6 +1551,7 @@ async function syncTutto(){
 
 async function syncSave(s){
   if(!online() || !navigator.onLine) return;
+  if(!utenteVerificato()) return;
   try{
     if(s.sid){
       await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
@@ -1559,6 +1569,7 @@ async function syncSave(s){
 async function syncDelete(sid){
   if(!online() || !sid) return;
   if(!navigator.onLine) return;
+  if(!utenteVerificato()) return; // riprova dopo la verifica
   try{
     await pb.collection("schede").delete(sid);
     storeDel(loadDel().filter(x => x !== sid));
@@ -1604,6 +1615,30 @@ function logout(){
   location.reload();
 }
 
+async function eliminaAccount(){
+  if(!pb || !pb.authStore.model) return;
+  const m = pb.authStore.model;
+  const nome = m.name || m.email || "il tuo account";
+  if(!confirm("Eliminare DEFINITIVAMENTE " + nome + "?\n\nVerranno cancellate per sempre tutte le schede salvate sul server e su questo dispositivo. L'operazione non è reversibile.")) return;
+  if(!confirm("Ultima conferma: tutti i dati andranno persi. Procedere?")) return;
+  try{
+    // 1. cancella tutte le schede dell'utente dal server
+    try{
+      const recs = await pb.collection("schede").getFullList({ requestKey: null });
+      for(const r of recs){ try{ await pb.collection("schede").delete(r.id); }catch(_e){} }
+    }catch(_e){}
+    // 2. cancella il record utente
+    await pb.collection("users").delete(m.id);
+  }catch(e){
+    alert("Eliminazione non riuscita: " + (e && e.message ? e.message : e) + "\n\nVerifica nel pannello admin che la regola Delete della collezione users sia: id = @request.auth.id");
+    return;
+  }
+  // 3. pulizia locale di questo dispositivo
+  try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_DEL); }catch(_e){}
+  alert("Account eliminato. Tutti i dati sono stati cancellati.");
+  location.reload();
+}
+
 function usaOffline(){
   document.getElementById("loginOverlay").style.display = "none";
 }
@@ -1632,6 +1667,7 @@ async function mailAuth(){
       const data = {email: email, password: pass, passwordConfirm: pass};
       if(name) data.name = name;
       await pb.collection("users").create(data);
+      try{ await pb.collection("users").requestVerification(email); }catch(_e){}
     }
     await pb.collection("users").authWithPassword(email, pass);
   }catch(e){
@@ -1645,6 +1681,9 @@ async function mailAuth(){
       msg.textContent = "Accesso non riuscito: controlla email e password.";
     }
     return;
+  }
+  if(mailMode === "register"){
+    alert("Registrazione completata!\n\nTi abbiamo inviato una mail di verifica: controlla la casella, inclusa la cartella SPAM.\n\nPuoi usare l'app subito, ma la sincronizzazione si attiva solo dopo aver verificato l'email.");
   }
   dopoLogin();
 }
