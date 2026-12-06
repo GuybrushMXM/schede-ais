@@ -208,7 +208,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.1.7</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.1.8</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -233,7 +233,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.7</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.8</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -267,8 +267,8 @@
           <button type="button" onclick="prendiPosizione(this)" style="flex:0 0 auto;padding:0 14px;border:none;border-radius:10px;background:var(--wine);color:#fff;font-size:18px;cursor:pointer;">📍</button>
         </div>
       </div>
-      <div><label>Data</label><input id="data" type="date"></div>
-      <div><label>Ora</label><input id="ora" type="time"></div>
+      <div><label>Data</label><div style="display:flex;gap:6px;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="border:1px solid #d8cfc7;background:#fff;border-radius:10px;padding:0 11px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
+      <div><label>Ora</label><div style="display:flex;gap:6px;"><input id="ora" type="time" style="flex:1;min-width:0;"><button type="button" onclick="document.getElementById('ora').value = new Date().toTimeString().slice(0,5)" title="Applica l'ora attuale" style="border:1px solid #d8cfc7;background:#fff;border-radius:10px;padding:0 11px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
       <div><label>Tipologia vino</label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
           <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
@@ -897,6 +897,97 @@ function prendiPosizione(btn){
   }, {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
 }
 
+/* ================= DATA / CALENDARIO ================= */
+function parseDataIT(str){
+  if(!str) return "";
+  str = str.trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(!m) return null;
+  const d = +m[1], mo = +m[2], y = +m[3];
+  const dt = new Date(y, mo - 1, d);
+  if(dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  return y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+}
+function isoIT(iso){
+  if(!iso) return "";
+  const p = iso.split("-");
+  return p[2] + "/" + p[1] + "/" + p[0];
+}
+function oggiIT(){
+  const d = new Date();
+  return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+}
+let calMese = null;
+function apriCalendario(ev){
+  ev.stopPropagation();
+  let box = document.getElementById("calBox");
+  if(!box){
+    box = document.createElement("div");
+    box.id = "calBox";
+    box.style.cssText = "display:none;position:fixed;z-index:80;background:#fff;border:1px solid #e5ddd5;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22);padding:10px;width:272px;";
+    document.body.appendChild(box);
+  }
+  const iso = parseDataIT(document.getElementById("data").value);
+  calMese = iso ? new Date(iso + "T00:00:00") : new Date();
+  calMese.setDate(1);
+  renderCalendario();
+  if(box.style.display === "none"){
+    const r = ev.currentTarget.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 288)) + "px";
+    box.style.top = Math.min(r.bottom + 6, window.innerHeight - 320) + "px";
+    box.style.display = "";
+  }else{
+    box.style.display = "none";
+  }
+}
+function renderCalendario(){
+  const y = calMese.getFullYear(), m = calMese.getMonth();
+  const mesi = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  const giorni = new Date(y, m + 1, 0).getDate();
+  let h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+    '<button type="button" onclick="calSposta(-1)" style="border:1px solid #e5ddd5;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;">‹</button>' +
+    '<b style="font-size:13px;color:#3a2b30;">' + mesi[m] + ' ' + y + '</b>' +
+    '<button type="button" onclick="calSposta(1)" style="border:1px solid #e5ddd5;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;">›</button></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:10px;color:#a59890;text-align:center;margin-bottom:2px;"><div>Lu</div><div>Ma</div><div>Me</div><div>Gi</div><div>Ve</div><div>Sa</div><div>Do</div></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">';
+  for(let i = 0; i < offset; i++) h += "<div></div>";
+  for(let g = 1; g <= giorni; g++){
+    const iso = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(g).padStart(2, "0");
+    h += '<button type="button" onclick="scegliDataCal(\'' + iso + '\')" style="padding:7px 0;border:1px solid #eee2da;border-radius:7px;background:#fff;cursor:pointer;font-size:12px;color:#3a2b30;">' + g + '</button>';
+  }
+  h += "</div>";
+  document.getElementById("calBox").innerHTML = h;
+}
+function calSposta(d){
+  calMese.setMonth(calMese.getMonth() + d);
+  renderCalendario();
+}
+function scegliDataCal(iso){
+  document.getElementById("data").value = isoIT(iso);
+  document.getElementById("calBox").style.display = "none";
+  salvaStatoCorrente();
+}
+/* quando cambiano i dati che identificano il vino, data e ora si aggiornano a ora */
+["tipologia","denominazione","annata","titolo","campione","cantina","nomeFantasia"].forEach(id => {
+  const el = document.getElementById(id);
+  if(el) el.addEventListener("change", () => {
+    const d = new Date();
+    const de = document.getElementById("data");
+    if(de) de.value = oggiIT();
+    const oe = document.getElementById("ora");
+    if(oe) oe.value = d.toTimeString().slice(0, 5);
+  });
+});
+/* trattini automatici mentre scrivi la data a mano */
+document.getElementById("data").addEventListener("input", function(){
+  let v = this.value.replace(/[^\d]/g, "");
+  if(v.length > 4) v = v.slice(0, 2) + "/" + v.slice(2, 4) + "/" + v.slice(4, 8);
+  else if(v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2);
+  this.value = v;
+});
+
 /* ================= STORAGE ================= */
 const KEY = "ais_schede";
 let storeErroreMostrato = false;
@@ -938,7 +1029,8 @@ const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicit
 
 function raccogli(){
   const s = {id: Date.now(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
-  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo"].forEach(k => s[k] = document.getElementById(k).value);
+  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","cantina","nomeFantasia"].forEach(k => s[k] = document.getElementById(k).value);
+  s.data = parseDataIT(s.data) || s.data;
   if(s.annata === "Blend")
     s.annata = "Blend: " + blendSel.slice().sort((a, b) => a - b).join(", ");
   PUNTI.forEach(g => g.voci.forEach(([id]) => s[id] = document.getElementById(id).value));
@@ -947,7 +1039,7 @@ function raccogli(){
     s["note_"+t] = document.getElementById("note_"+t).value;
   });
   s.descrittori = JSON.parse(JSON.stringify(descSel));
-  s.punteggio = sezioneCompilata("punti") ? document.getElementById("totale").textContent : "";
+  s.punteggio = sezioneCompilata("punti") ? fmtNum(punteggioAttuale) : "";
   s.sezioni = {punti: sezioneCompilata("punti"), desc: sezioneCompilata("desc")};
   s.foto = fotoBase64;
   return s;
@@ -980,6 +1072,8 @@ function valida(){
     mancanti.push(label);
   };
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
+  const dv = document.getElementById("data").value.trim();
+  if(dv && !parseDataIT(dv)) segna(document.getElementById("data"), "Data (formato gg/mm/aaaa)");
   if(document.getElementById("annata").value === "Blend" && !blendSel.length)
     segna(document.getElementById("annata"), "Annate del blend (seleziona almeno un'annata)");
   if(sezioneCompilata("punti"))
@@ -1276,7 +1370,7 @@ function azzeraTutto(){
   annataCambiata();
   aggiornaVisibilita();
   calcola();
-  document.getElementById("data").valueAsDate = new Date();
+  document.getElementById("data").value = oggiIT();
   document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
 }
 
@@ -1369,7 +1463,7 @@ function statoVuoto(){
 
 function statoForm(){
   const st = {editingId, puntiAperta, descAperta, foto: fotoBase64, blend: blendSel.slice()};
-  CAMPI_GENERALI.forEach(k => st[k] = document.getElementById(k).value);
+  CAMPI_GENERALI.forEach(k => st[k] = (k === "data") ? (parseDataIT(document.getElementById(k).value) || document.getElementById(k).value) : document.getElementById(k).value);
   PUNTI.forEach(g => g.voci.forEach(([vid]) => st[vid] = document.getElementById(vid).value));
   Object.keys(DESC).forEach(t => {
     DESC[t].forEach(([did]) => { const el = document.getElementById(did); if(el) st[did] = el.value; });
@@ -1421,7 +1515,7 @@ function aggiornaTitoloTab(){
 function applicaStato(st){
   exitEdit();
   document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
-  CAMPI_GENERALI.forEach(k => { const el = document.getElementById(k); if(el) el.value = st[k] || ""; });
+  CAMPI_GENERALI.forEach(k => { const el = document.getElementById(k); if(el) el.value = (k === "data") ? isoIT(st[k] || "") : (st[k] || ""); });
   blendSel = (st.blend || []).slice();
   annataCambiata();
   renderBlend();
@@ -1764,6 +1858,10 @@ document.addEventListener("click", function(ev){
   if(ev.target && ev.target.closest && ev.target.closest("#userMenu")) return;
   if(ev.target && ev.target.closest && ev.target.closest("#userMenuBtn")) return;
   chiudiUserMenu();
+});
+document.addEventListener("click", function(ev){
+  const cb = document.getElementById("calBox");
+  if(cb && cb.style.display !== "none" && !(ev.target && ev.target.closest && ev.target.closest("#calBox"))) cb.style.display = "none";
 });
 
 function usaOffline(){
