@@ -1881,7 +1881,7 @@ function toggleMailMode(){
 async function mailAuth(){
   const msg = document.getElementById("loginMsg");
   if(!pb){ msg.textContent = "Server non raggiungibile. Riprova più tardi."; return; }
-  const email = document.getElementById("mailEmail").value.trim();
+  const email = document.getElementById("mailEmail").value.trim().toLowerCase();
   const pass = document.getElementById("mailPass").value;
   const name = document.getElementById("mailName").value.trim();
   if(!email || !pass){ msg.textContent = "Inserisci email e password."; return; }
@@ -1901,7 +1901,7 @@ async function mailAuth(){
     if(/verif/i.test(blob)){
       msg.innerHTML = 'Devi verificare l\'email: ti abbiamo inviato il link di attivazione. Controlla anche la cartella <b>SPAM</b>. <a href="#" onclick="mailVerify();return false" style="color:#d8b4b0;">Reinvia la mail</a>';
     }else if(mailMode === "register" && e && e.status === 400){
-      msg.textContent = "Questa email è già registrata: passa ad Accedi.";
+      msg.textContent = "Questa email è già registrata: passa ad Accedi. Se l'account era di Google, usa \"Password dimenticata?\" per impostare la password.";
     }else{
       msg.textContent = "Accesso non riuscito: controlla email e password.";
     }
@@ -1917,8 +1917,8 @@ async function mailVerify(){
   const overlayAperto = document.getElementById("loginOverlay").style.display !== "none";
   const out = overlayAperto ? document.getElementById("loginMsg") : document.getElementById("verifyMsg");
   let email = "";
-  if(pb && pb.authStore.model) email = (pb.authStore.model.email || "").trim();
-  if(!email && document.getElementById("mailEmail")) email = document.getElementById("mailEmail").value.trim();
+  if(pb && pb.authStore.model) email = (pb.authStore.model.email || "").trim().toLowerCase();
+  if(!email && document.getElementById("mailEmail")) email = document.getElementById("mailEmail").value.trim().toLowerCase();
   const say = t => { if(out) out.innerHTML = t; else alert(t.replace(/<[^>]+>/g, "")); };
   if(!email){ say("Scrivi prima la tua email nel campo qui sopra."); return; }
   try{
@@ -1933,7 +1933,7 @@ async function mailVerify(){
 async function mailReset(){
   const msg = document.getElementById("loginMsg");
   if(!pb){ msg.textContent = "Server non raggiungibile. Riprova più tardi."; return; }
-  const email = document.getElementById("mailEmail").value.trim();
+  const email = document.getElementById("mailEmail").value.trim().toLowerCase();
   if(!email){ msg.textContent = "Scrivi prima la tua email nel campo qui sopra."; return; }
   msg.textContent = "";
   try{
