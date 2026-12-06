@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAADD0lEQVR42u3dPXITURCFUfmV9kNIzg7YDsSshx2wNgInFEUVssqy+t4+X8zPvDeHnpHNjF++ffp8kf7VsQWCQ3AIDsEhOASH4BAcgkNwCHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BIcEhOPT2rpsX//3Xz1t+2Y8vX3fuz8uq1z7dqIGVRTjexcRCJc04HmRij5JOHB/GoptIG46nsGgl0oPj6Sz6iBwyNhzP0skx/DREj5BDhhFSiCNl33N9HDIcbRWOxL1OPOZjlx15CY70j4hZx3/srFXE4+iQkbWWYzetqO2jrODoHBsp6zp20OpcVtSFo3tszF+jyaFAHBvGxvCVmhxKw7FnbExer8khONSBY9s1ZeyqTQ7Bobe3+v0cNz5UsvMytw7HfY8Y/fW79lgZ98TbI7b+QY+dBR2qyfHRe/36gxcPkisT7/V39Sk5ZFReEUyOcaen7EJzyDBCynFMOx/e7ONMlPs4ZPDRiWP+7nvtk33v9HFCtzJrx0MX5Vv26sKROKgTj9nkUBGO3Pu7uCM/NtGqSyZHupus43fPoTQc264sM9drcigQx57hMXalJocycWwYHpPXaHIoFkf38Bi+upO1g00/NWG+e5cVhePoGB5ZYyNpcjTdfKSs5STuafTPeAtS7ruyjr/ohjTxedTXo/WfffgokRH8UTbFR66MS8FDTZN9RMu4dDwOOdNHuozLwBfG3X0mRp2GacezcXL8OULmzI8OGZe+N/s8l0jBpaTwsiKT455/xx1/i8khk0NwKL3r8vX/945h51PdJofgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkOCQ3AIDsEhODSpjU/Z3/3ShG2PRvbjeOj7M7q5dOJ4ygtV+qBU4Rjykh3vBMOin8ghY9VR7cIx//XWcKgwONSLY/J9X/o9acPkmHkOCj6t+DoHFjtwPFeJr5CCUg5iF4535OK7slLRpxXBITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHJrXb1TQHHCfVr1wAAAAAElFTkSuQmCC">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -260,16 +261,16 @@
   <div class="card">
     <h2>Dati generali</h2>
     <div class="grid2">
-      <div><label>Degustatore</label><input id="degustatore"></div>
+      <div><label>Degustatore <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label><input id="degustatore"></div>
       <div><label>Luogo</label>
         <div style="display:flex;gap:6px;">
           <input id="luogo" style="flex:1;">
           <button type="button" onclick="prendiPosizione(this)" style="flex:0 0 auto;padding:0 14px;border:none;border-radius:10px;background:var(--wine);color:#fff;font-size:18px;cursor:pointer;">📍</button>
         </div>
       </div>
-      <div><label>Data</label><div style="display:flex;gap:6px;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="border:1px solid #d8cfc7;background:#fff;border-radius:10px;padding:0 11px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
+      <div><label>Data <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label><div style="display:flex;gap:6px;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="border:1px solid #d8cfc7;background:#fff;border-radius:10px;padding:0 11px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
       <div><label>Ora</label><div style="display:flex;gap:6px;"><input id="ora" type="time" style="flex:1;min-width:0;"><button type="button" onclick="document.getElementById('ora').value = new Date().toTimeString().slice(0,5)" title="Applica l'ora attuale" style="border:1px solid #d8cfc7;background:#fff;border-radius:10px;padding:0 11px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
-      <div><label>Tipologia vino</label>
+      <div><label>Tipologia vino <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
           <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
           <option>Rosso frizzante</option><option>Bianco frizzante</option><option>Rosato frizzante</option>
@@ -278,8 +279,8 @@
         </select>
       </div>
       <div><label>Campione n.</label><select id="campione"><option value="">—</option></select></div>
-      <div style="grid-column:1/-1"><label>Denominazione vino</label><input id="denominazione" placeholder="es. Barolo DOCG"></div>
-      <div><label>Annata</label>
+      <div style="grid-column:1/-1"><label>Denominazione vino <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label><input id="denominazione" placeholder="es. Barolo DOCG"></div>
+      <div><label>Annata <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label>
         <select id="annata" onchange="annataCambiata()"><option value="">—</option></select>
         <div id="blendBox" style="display:none; margin-top:6px;">
           <label style="margin-top:0;">Annate del blend (selezionane più di una)</label>
