@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.2.4</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.2.5</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -236,7 +236,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.4</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1065,11 +1065,17 @@ document.getElementById("data").addEventListener("input", function(){
 /* ================= STORAGE ================= */
 const KEY = "ais_schede";
 let storeErroreMostrato = false;
+let memSchede = null;
 function load(){
-  try{ return JSON.parse(localStorage.getItem(KEY) || "[]"); }
-  catch(e){ return []; }
+  try{
+    const v = localStorage.getItem(KEY);
+    if(v){ memSchede = JSON.parse(v); return memSchede; }
+  }catch(e){}
+  return memSchede || [];
 }
 function store(a){
+  memSchede = a;
+  cacheSalva(KEY, JSON.stringify(a));
   try{
     localStorage.setItem(KEY, JSON.stringify(a));
     return true;
@@ -1090,7 +1096,7 @@ function store(a){
 /* tombe delle cancellazioni: sids eliminati su questo dispositivo ma forse non ancora sul server */
 const KEY_DEL = "ais_cancellate";
 function loadDel(){ try{ return JSON.parse(localStorage.getItem(KEY_DEL) || "[]"); }catch(e){ return []; } }
-function storeDel(a){ try{ localStorage.setItem(KEY_DEL, JSON.stringify(a)); }catch(e){} }
+function storeDel(a){ cacheSalva(KEY_DEL, JSON.stringify(a)); try{ localStorage.setItem(KEY_DEL, JSON.stringify(a)); }catch(e){} }
 
 const REQ = [
   ["degustatore","Degustatore"],["data","Data"],["ora","Ora"],
@@ -1707,6 +1713,21 @@ function nuovaScheda(){
   apriNuovaTab(statoVuoto(), "Nuova scheda");
 }
 
+/* ---- piano B di persistenza: Cache API (sopravvive anche con cookie bloccati o localStorage svuotato) ---- */
+const CACHE_PERSIST = "ais-persist";
+function cacheSalva(chiave, valore){
+  try{
+    if(typeof caches !== "undefined")
+      caches.open(CACHE_PERSIST).then(c => c.put(chiave, new Response(valore))).catch(() => {});
+  }catch(e){}
+}
+function cacheRipristina(chiave){
+  try{
+    if(typeof caches === "undefined") return Promise.resolve(null);
+    return caches.open(CACHE_PERSIST).then(c => c.match(chiave)).then(r => (r ? r.text() : null)).catch(() => null);
+  }catch(e){ return Promise.resolve(null); }
+}
+
 /* ---- sessione a prova di chiusura: copia a riserva in cookie (iOS può purgare il localStorage delle web app).
    Il ripristino DEVE avvenire PRIMA di new PocketBase: la SDK legge il localStorage solo alla creazione. ---- */
 const AUTH_COOKIE = "ais_auth";
@@ -1714,6 +1735,7 @@ function salvaAuthSuCookie(){
   try{
     const raw = localStorage.getItem("pb_auth");
     if(raw){
+      cacheSalva("pb_auth", raw);
       const d = new Date();
       d.setTime(d.getTime() + 32 * 24 * 3600 * 1000);
       document.cookie = AUTH_COOKIE + "=" + encodeURIComponent(raw) + "; expires=" + d.toUTCString() + "; path=/; SameSite=Lax";
@@ -1741,12 +1763,80 @@ function ripristinaAuthDaCookie(){
 function cancellaAuthCookie(){
   try{ document.cookie = AUTH_COOKIE + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"; }catch(e){}
 }
-ripristinaAuthDaCookie();
-
 /* ================= POCKETBASE / SYNC ================= */
 const PB_URL = "https://schede.tail561c5a.ts.net";
 let pb = null;
-try{ if(typeof PocketBase !== "undefined") pb = new PocketBase(PB_URL); }catch(e){ console.warn(e); }
+/* avvio asincrono: ripristina la sessione da cookie e/o Cache API PRIMA di creare pb,
+   così sopravvive anche a localStorage svuotato o bloccato (es. "Blocca tutti i cookie" di iOS) */
+(async function(){
+  try{
+    ripristinaAuthDaCookie();
+    let rawAuth = null;
+    try{ rawAuth = localStorage.getItem("pb_auth"); }catch(_e){}
+    if(!rawAuth){
+      const daCookie = (document.cookie.match(new RegExp("(^| )" + AUTH_COOKIE + "=([^;]+)")) || [])[2];
+      if(daCookie){ rawAuth = decodeURIComponent(daCookie); }
+    }
+    if(!rawAuth){
+      rawAuth = await cacheRipristina("pb_auth");
+    }
+    if(rawAuth){
+      try{ localStorage.setItem("pb_auth", rawAuth); }catch(_e){}
+    }
+    if(typeof PocketBase === "undefined"){
+      document.getElementById("loginMsg").textContent = "Libreria di rete non caricata: controlla la connessione e ricarica.";
+      document.getElementById("loginOverlay").style.display = "flex";
+      return;
+    }
+    pb = new PocketBase(PB_URL);
+    if(!pb.authStore.token && rawAuth){
+      try{
+        const j = JSON.parse(rawAuth);
+        if(j.token) pb.authStore.save(j.token, j.model || null);
+      }catch(_e){}
+    }
+    /* ripristina anche le schede dalle riserve */
+    let rawSchede = null;
+    try{ rawSchede = localStorage.getItem(KEY); }catch(_e){}
+    if(!rawSchede){
+      rawSchede = await cacheRipristina(KEY);
+      if(rawSchede){ try{ localStorage.setItem(KEY, rawSchede); }catch(_e){} }
+    }
+    if(!rawSchede && memSchede === null){
+      try{ memSchede = JSON.parse(rawSchede || "[]"); }catch(_e){ memSchede = []; }
+    }
+    let rawDel = null;
+    try{ rawDel = localStorage.getItem(KEY_DEL); }catch(_e){}
+    if(!rawDel){
+      rawDel = await cacheRipristina(KEY_DEL);
+      if(rawDel){ try{ localStorage.setItem(KEY_DEL, rawDel); }catch(_e){} }
+    }
+    /* inizializzazione sessione (prima era a fine script, ora qui perché pb nasce asincrono) */
+    pb.authStore.onChange(() => { salvaAuthSuCookie(); dopoLogin(); }, true);
+    if(pb.authStore.isValid){
+      pb.collection("users").authRefresh().catch(() => {});
+    }else{
+      document.getElementById("loginOverlay").style.display = "flex";
+      try{
+        const info = document.getElementById("loginInfo");
+        if(info){
+          let scad = null;
+          try{
+            const j = JSON.parse(rawAuth || "{}");
+            if(j.token){
+              const p = JSON.parse(atob(j.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+              if(p.exp) scad = new Date(p.exp * 1000);
+            }
+          }catch(_e){}
+          if(!rawAuth) info.textContent = "(nessuna sessione salvata su questo dispositivo: iOS ha cancellato i dati del sito)";
+          else if(scad && scad.getTime() < Date.now()) info.textContent = "(sessione scaduta il " + scad.toLocaleDateString("it-IT") + " alle " + scad.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + " — il token non ha durato 30 giorni)";
+          else info.textContent = "(sessione presente ma non valida: da diagnosticare insieme)";
+        }
+      }catch(_e){}
+    }
+    aggiornaLista();
+  }catch(e){ console.warn(e); }
+})();
 
 const online = () => pb && pb.authStore.isValid;
 
@@ -2149,39 +2239,7 @@ document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
 calcola();
 aggiornaLista();
 
-// login automatico se la sessione PocketBase è ancora valida (anche dopo il ritorno da Google)
-if(pb){
-  pb.authStore.onChange(() => { salvaAuthSuCookie(); dopoLogin(); }, true);
-  if(pb.authStore.isValid){
-    // prolunga silenziosamente la sessione a ogni apertura dell'app
-    pb.collection("users").authRefresh().catch(() => {});
-  }else{
-    document.getElementById("loginOverlay").style.display = "flex";
-    // diagnostica: distingue "token morto troppo presto" da "dati cancellati da iOS"
-    try{
-      const info = document.getElementById("loginInfo");
-      if(info){
-        const raw = localStorage.getItem("pb_auth");
-        let scad = null;
-        try{
-          const j = JSON.parse(raw || "{}");
-          if(j.token){
-            const p = JSON.parse(atob(j.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-            if(p.exp) scad = new Date(p.exp * 1000);
-          }
-        }catch(_e){}
-        if(!raw){
-          info.textContent = "(nessuna sessione salvata su questo dispositivo: iOS ha cancellato i dati del sito)";
-        }else if(scad && scad.getTime() < Date.now()){
-          info.textContent = "(sessione scaduta il " + scad.toLocaleDateString("it-IT") + " alle " +
-            scad.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + " — il token non ha durato 30 giorni)";
-        }else{
-          info.textContent = "(sessione presente ma non valida: da diagnosticare insieme)";
-        }
-      }
-    }catch(_e){}
-  }
-}
+/* l'inizializzazione della sessione avviene nel blocco asincrono di creazione di pb (vedi sopra) */
 
 // sincronizzazione automatica: quando la pagina torna visibile/in primo piano e ogni 45 secondi
 window.addEventListener("focus", () => syncTutto());
