@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.2.0</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.2.2</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -235,7 +235,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.0</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.2</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1728,12 +1728,8 @@ function syncMsg(t, ok){
 
 let syncErrMostrato = false;
 function syncErrore(dove, e){
-  const testo = errTesto(e);
-  syncMsg("⚠️ " + dove + ": " + testo, false);
-  if(!syncErrMostrato){
-    syncErrMostrato = true;
-    setTimeout(() => alert("Problema di sincronizzazione (" + dove + "):\n\n" + testo + "\n\nMandami questo messaggio così lo sistemo subito."), 400);
-  }
+  console.warn("sync " + dove, e);
+  syncMsg("⚠️ sincronizzazione non riuscita, riprovo più tardi", false);
 }
 
 let syncInCorso = false;
@@ -1911,6 +1907,7 @@ function dopoLogin(){
 
 function logout(){
   if(pb) pb.authStore.clear();
+  cancellaAuthCookie();
   location.reload();
 }
 
@@ -1929,11 +1926,12 @@ async function eliminaAccount(){
     // 2. cancella il record utente
     await pb.collection("users").delete(m.id);
   }catch(e){
-    alert("Eliminazione non riuscita: " + (e && e.message ? e.message : e) + "\n\nVerifica nel pannello admin che la regola Delete della collezione users sia: id = @request.auth.id");
+    alert("Eliminazione non riuscita: " + (e && e.message ? e.message : e));
     return;
   }
   // 3. pulizia locale di questo dispositivo
   try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_DEL); }catch(_e){}
+  cancellaAuthCookie();
   alert("Account eliminato. Tutti i dati sono stati cancellati.");
   location.reload();
 }
@@ -2107,9 +2105,34 @@ document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
 calcola();
 aggiornaLista();
 
+/* ---- sessione a prova di chiusura: copia a riserva in cookie (iOS può purgare il localStorage delle web app) ---- */
+const AUTH_COOKIE = "ais_auth";
+function salvaAuthSuCookie(){
+  try{
+    const raw = localStorage.getItem("pb_auth");
+    if(raw){
+      const d = new Date();
+      d.setTime(d.getTime() + 32 * 24 * 3600 * 1000);
+      document.cookie = AUTH_COOKIE + "=" + encodeURIComponent(raw) + "; expires=" + d.toUTCString() + "; path=/; SameSite=Lax";
+    }
+  }catch(e){}
+}
+function ripristinaAuthDaCookie(){
+  try{
+    const m = document.cookie.match(new RegExp("(^| )" + AUTH_COOKIE + "=([^;]+)"));
+    if(m && !localStorage.getItem("pb_auth")){
+      localStorage.setItem("pb_auth", decodeURIComponent(m[2]));
+    }
+  }catch(e){}
+}
+function cancellaAuthCookie(){
+  try{ document.cookie = AUTH_COOKIE + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"; }catch(e){}
+}
+ripristinaAuthDaCookie();
+
 // login automatico se la sessione PocketBase è ancora valida (anche dopo il ritorno da Google)
 if(pb){
-  pb.authStore.onChange(() => { dopoLogin(); }, true);
+  pb.authStore.onChange(() => { salvaAuthSuCookie(); dopoLogin(); }, true);
   if(!pb.authStore.isValid) document.getElementById("loginOverlay").style.display = "flex";
 }
 
