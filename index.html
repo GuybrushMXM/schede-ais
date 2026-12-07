@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.1.8</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.2.0</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -235,7 +235,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.1.8</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.0</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -280,7 +280,7 @@
         </select>
       </div>
       <div><label>Campione n.</label><select id="campione"><option value="">—</option></select></div>
-      <div style="grid-column:1/-1"><label>Denominazione vino <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label><input id="denominazione" placeholder="es. Barolo DOCG"></div>
+      <div style="grid-column:1/-1;position:relative;"><label>Denominazione vino</label><input id="denominazione" placeholder="es. Barolo DOCG" autocomplete="off"><div id="denSug" style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:55;max-height:260px;overflow:auto;"></div></div>
       <div><label>Annata <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label>
         <select id="annata" onchange="annataCambiata()"><option value="">—</option></select>
         <div id="blendBox" style="display:none; margin-top:6px;">
@@ -899,6 +899,76 @@ function prendiPosizione(btn){
   }, {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
 }
 
+/* MASAF - DOP agg.18.03.2026 (411: 332 DOC + 79 DOCG) + IGP agg.13.05.2026 (111). Suggerimento, mai vincolo. */
+const DENOM_DOP=[["Abruzzo","DOC",[]],["Aglianico del Taburno","DOCG",[]],["Aglianico del Vulture","DOC",[]],["Aglianico del Vulture Superiore","DOCG",[]],["Alba","DOC",[]],["Albugnano","DOC",[]],["Alcamo","DOC",[]],["Aleatico di Gradoli","DOC",[]],["Aleatico di Puglia","DOC",[]],["Alezio","DOC",[]],["Alghero","DOC",[]],["Alta Langa","DOCG",[]],["Alto Adige","DOC",["dell'Alto Adige Südtirol Südtiroler"]],["Amarone della Valpolicella","DOCG",[]],["Amelia","DOC",[]],["Ansonica Costa dell'Argentario","DOC",[]],["Aprilia","DOC",[]],["Arborea","DOC",[]],["Arcole","DOC",[]],["Asolo Montello","DOC",["Montello Asolo"]],["Asolo Prosecco","DOCG",["Asolo"]],["Assisi","DOC",[]],["Asti","DOCG",[]],["Atina","DOC",[]],["Aversa","DOC",[]],["Bagnoli di Sopra","DOC",["Bagnoli"]],["Bagnoli Friularo","DOCG",["Friularo di Bagnoli"]],["Barbaresco","DOCG",[]],["Barbera d'Alba","DOC",[]],["Barbera d'Asti","DOCG",[]],["Barbera del Monferrato","DOC",[]],["Barbera del Monferrato Superiore","DOCG",[]],["Barco Reale di Carmignano","DOC",[]],["Bardolino","DOC",[]],["Bardolino Superiore","DOCG",[]],["Barletta","DOC",[]],["Barolo","DOCG",[]],["Bianchello del Metauro","DOC",[]],["Bianco Capena","DOC",[]],["Bianco dell'Empolese","DOC",[]],["Bianco di Pitigliano","DOC",[]],["Biferno","DOC",[]],["Bivongi","DOC",[]],["Boca","DOC",[]],["Bolgheri","DOC",[]],["Bolgheri Sassicaia","DOC",[]],["Bonarda dell'Oltrepò Pavese","DOC",[]],["Bosco Eliceo","DOC",[]],["Botticino","DOC",[]],["Brachetto d'Acqui","DOCG",["Acqui"]],["Bramaterra","DOC",[]],["Breganze","DOC",[]],["Brindisi","DOC",[]],["Brunello di Montalcino","DOCG",[]],["Buttafuoco dell'Oltrepò Pavese","DOC",["Buttafuoco"]],["Cacc'e mmitte di Lucera","DOC",[]],["Cagliari","DOC",[]],["Calosso","DOC",[]],["Campi Flegrei","DOC",[]],["Campidano di Terralba","DOC",["Terralba"]],["Canavese","DOC",[]],["Candia dei Colli Apuani","DOC",[]],["Canelli","DOCG",[]],["Cannellino di Frascati","DOCG",[]],["Cannonau di Sardegna","DOC",[]],["Capalbio","DOC",[]],["Capri","DOC",[]],["Capriano del Colle","DOC",[]],["Carema","DOC",[]],["Carignano del Sulcis","DOC",[]],["Carmignano","DOCG",[]],["Carso","DOC",["Carso - Kras"]],["Casauria","DOCG",[]],["Casavecchia di Pontelatone","DOC",[]],["Casteggio","DOC",[]],["Castel del Monte","DOC",[]],["Castel del Monte Bombino Nero","DOCG",[]],["Castel del Monte Nero di Troia Riserva","DOCG",[]],["Castel del Monte Rosso Riserva","DOCG",[]],["Castel San Lorenzo","DOC",[]],["Casteller","DOC",[]],["Castelli di Jesi Verdicchio Riserva","DOCG",[]],["Castelli Romani","DOC",[]],["Cellatica","DOC",[]],["Cerasuolo d'Abruzzo","DOC",[]],["Cerasuolo di Vittoria","DOCG",[]],["Cerveteri","DOC",[]],["Cesanese del Piglio","DOCG",["Piglio"]],["Cesanese di Affile","DOC",["Affile"]],["Cesanese di Olevano Romano","DOC",["Olevano Romano"]],["Chianti","DOCG",[]],["Chianti Classico","DOCG",[]],["Cilento","DOC",[]],["Cinque Terre","DOC",["Cinque Terre Sciacchetrà"]],["Circeo","DOC",[]],["Cirò","DOC",[]],["Cirò Classico","DOCG",[]],["Cisterna d'Asti","DOC",[]],["Colli Albani","DOC",[]],["Colli Altotiberini","DOC",[]],["Colli Berici","DOC",[]],["Colli Bolognesi","DOC",[]],["Colli Bolognesi Pignoletto","DOCG",[]],["Colli del Trasimeno","DOC",["Trasimeno"]],["Colli della Sabina","DOC",[]],["Colli dell'Etruria Centrale","DOC",[]],["Colli di Conegliano","DOCG",[]],["Colli di Faenza","DOC",[]],["Colli di Luni","DOC",[]],["Colli di Parma","DOC",[]],["Colli di Scandiano e di Canossa","DOC",[]],["Colli d'Imola","DOC",[]],["Colli Etruschi Viterbesi Tuscia","DOC",[]],["Colli Euganei","DOC",[]],["Colli Euganei Fior d'Arancio","DOCG",["Fior d'Arancio Colli Euganei"]],["Colli Lanuvini","DOC",[]],["Colli Maceratesi","DOC",[]],["Colli Martani","DOC",[]],["Colli Orientali del Friuli Picolit","DOCG",[]],["Colli Perugini","DOC",[]],["Colli Pesaresi","DOC",[]],["Colli Piacentini","DOC",[]],["Colli Romagna centrale","DOC",[]],["Colli Tortonesi","DOC",[]],["Collina Torinese","DOC",[]],["Colline di Levanto","DOC",[]],["Colline Joniche Tarantine","DOC",[]],["Colline Lucchesi","DOC",[]],["Colline Novaresi","DOC",[]],["Colline Saluzzesi","DOC",[]],["Collio Goriziano","DOC",["Collio"]],["Conegliano Valdobbiadene - Prosecco","DOCG",["Conegliano - Prosecco Valdobbiadene - Prosecco"]],["Cònero","DOCG",[]],["Contea di Sclafani","DOC",["Valledolmo-Contea di Sclafani"]],["Contessa Entellina","DOC",[]],["Controguerra","DOC",[]],["Copertino","DOC",[]],["Cori","DOC",[]],["Cortese dell'Alto Monferrato","DOC",[]],["Corti Benedettine del Padovano","DOC",[]],["Cortona","DOC",[]],["Costa d'Amalfi","DOC",[]],["Coste della Sesia","DOC",[]],["Curtefranca","DOC",[]],["Custoza","DOC",[]],["Delia Nivolelli","DOC",[]],["delle Venezie Beneških okolišev","DOC",[]],["Dogliani","DOCG",[]],["Dolcetto d'Acqui","DOC",[]],["Dolcetto d'Alba","DOC",[]],["Dolcetto d'Asti","DOC",[]],["Dolcetto di Diano d'Alba","DOCG",["Diano d'Alba"]],["Dolcetto di Ovada","DOC",[]],["Dolcetto di Ovada Superiore","DOCG",["Ovada"]],["Elba","DOC",[]],["Elba Aleatico Passito","DOCG",["Aleatico Passito dell'Elba"]],["Eloro","DOC",[]],["Emilia-Romagna","DOC",[]],["Erbaluce di Caluso","DOCG",["Caluso"]],["Erice","DOC",[]],["Esino","DOC",[]],["Est! Est!! Est!! di Montefiascone","DOC",[]],["Etna","DOC",[]],["Falanghina del Sannio","DOC",[]],["Falerio","DOC",[]],["Falerno del Massico","DOC",[]],["Fara","DOC",[]],["Faro","DOC",[]],["Fiano di Avellino","DOCG",[]],["Franciacorta","DOCG",[]],["Frascati","DOC",[]],["Frascati Superiore","DOCG",[]],["Freisa d'Asti","DOC",[]],["Freisa di Chieri","DOC",[]],["Friuli","DOC",["Friuli Venezia Giulia / Furlanija / Furlanija Julijska krajina"]],["Friuli Annia","DOC",[]],["Friuli Aquileia","DOC",[]],["Friuli Colli Orientali","DOC",[]],["Friuli Grave","DOC",[]],["Friuli Isonzo","DOC",["Isonzo del Friuli"]],["Friuli Latisana","DOC",[]],["Gabiano","DOC",[]],["Galatina","DOC",[]],["Galluccio","DOC",[]],["Gambellara","DOC",[]],["Garda","DOC",[]],["Garda Colli Mantovani","DOC",[]],["Gattinara","DOCG",[]],["Gavi","DOCG",["Cortese di Gavi"]],["Genazzano","DOC",[]],["Ghemme","DOCG",[]],["Gioia del Colle","DOC",[]],["Girò di Cagliari","DOC",[]],["Golfo del Tigullio - Portofino","DOC",["Portofino"]],["Grance Senesi","DOC",[]],["Gravina","DOC",[]],["Greco di Bianco","DOC",[]],["Greco di Tufo","DOCG",[]],["Grignolino d'Asti","DOC",[]],["Grignolino del Monferrato Casalese","DOC",[]],["Grottino di Roccanova","DOC",[]],["Gutturnio","DOC",[]],["I Terreni di Sanseverino","DOC",[]],["Irpinia","DOC",[]],["Ischia","DOC",[]],["Lacrima di Morro","DOC",["Lacrima di Morro d'Alba"]],["Lago di Caldaro","DOC",["Caldaro Kalterersee Kalterer"]],["Lago di Corbara","DOC",[]],["Lambrusco di Sorbara","DOC",[]],["Lambrusco Grasparossa di Castelvetro","DOC",[]],["Lambrusco Mantovano","DOC",[]],["Lambrusco Salamino di Santa Croce","DOC",[]],["Lamezia","DOC",[]],["Langhe","DOC",[]],["Lessini Durello","DOC",["Durello Lessini"]],["Lessona","DOC",[]],["Leverano","DOC",[]],["Lison","DOCG",[]],["Lison-Pramaggiore","DOC",[]],["Lizzano","DOC",[]],["Loazzolo","DOC",[]],["Locorotondo","DOC",[]],["Lugana","DOC",[]],["Malvasia delle Lipari","DOC",[]],["Malvasia di Bosa","DOC",[]],["Malvasia di Casorzo d'Asti","DOC",["Casorzo Malvasia di Casorzo"]],["Malvasia di Castelnuovo Don Bosco","DOC",[]],["Mamertino di Milazzo","DOC",["Mamertino"]],["Mandrolisai","DOC",[]],["Maremma toscana","DOC",[]],["Marino","DOC",[]],["Marsala","DOC",[]],["Martina","DOC",["Martina Franca"]],["Matera","DOC",[]],["Matino","DOC",[]],["Melissa","DOC",[]],["Menfi","DOC",[]],["Merlara","DOC",[]],["Modena","DOC",["di Modena"]],["Molise","DOC",["del Molise"]],["Monferrato","DOC",[]],["Monica di Sardegna","DOC",[]],["Monreale","DOC",[]],["Montecarlo","DOC",[]],["Montecompatri Colonna","DOC",[]],["Montecucco","DOC",[]],["Montecucco Sangiovese","DOCG",[]],["Montefalco","DOC",[]],["Montefalco Sagrantino","DOCG",[]],["Montello rosso","DOCG",["Montello"]],["Montepulciano d'Abruzzo","DOC",[]],["Colline Teramane Montepulciano d'Abruzzo","DOCG",[]],["Monteregio di Massa Marittima","DOC",[]],["Montescudaio","DOC",[]],["Monti Lessini","DOC",[]],["Morellino di Scansano","DOCG",[]],["Moscadello di Montalcino","DOC",[]],["Moscato di Sardegna","DOC",[]],["Moscato di Sorso-Sennori","DOC",["Moscato di Sorso Moscato di Sennori"]],["Moscato di Trani","DOC",[]],["Nardò","DOC",[]],["Nasco di Cagliari","DOC",[]],["Nebbiolo d'Alba","DOC",[]],["Negroamaro di Terra d'Otranto","DOC",[]],["Nettuno","DOC",[]],["Nizza","DOCG",[]],["Noto","DOC",[]],["Nuragus di Cagliari","DOC",[]],["Offida","DOCG",[]],["Oltrepò Pavese","DOC",[]],["Oltrepò Pavese metodo classico","DOCG",[]],["Oltrepò Pavese Pinot grigio","DOC",[]],["Orcia","DOC",[]],["Orta Nova","DOC",[]],["Ortona","DOC",[]],["Ortrugo dei Colli Piacentini","DOC",["Ortrugo - Colli Piacentini"]],["Orvieto","DOC",[]],["Ostuni","DOC",[]],["Pantelleria","DOC",[]],["Parrina","DOC",[]],["Penisola Sorrentina","DOC",[]],["Pentro di Isernia","DOC",["Pentro"]],["Pergola","DOC",[]],["Piave","DOC",[]],["Piave Malanotte","DOCG",["Malanotte del Piave"]],["Piemonte","DOC",[]],["Pinerolese","DOC",[]],["Pinot nero dell'Oltrepò Pavese","DOC",[]],["Pomino","DOC",[]],["Pornassio","DOC",["Ormeasco di Pornassio"]],["Primitivo di Manduria","DOC",[]],["Primitivo di Manduria Dolce Naturale","DOCG",[]],["Prosecco","DOC",[]],["Ramandolo","DOCG",[]],["Recioto della Valpolicella","DOCG",[]],["Recioto di Gambellara","DOCG",[]],["Recioto di Soave","DOCG",[]],["Reggiano","DOC",[]],["Reno","DOC",[]],["Riesi","DOC",[]],["Rimini","DOC",[]],["Riviera del Brenta","DOC",[]],["Riviera del Garda Classico","DOC",[]],["Riviera Ligure di Ponente","DOC",[]],["Roero","DOCG",[]],["Roma","DOC",[]],["Romagna","DOC",[]],["Romagna Albana","DOCG",[]],["Rosazzo","DOCG",[]],["Rossese di Dolceacqua Dolceaqua","DOC",[]],["Rosso Cònero","DOC",[]],["Rosso di Cerignola","DOC",[]],["Rosso di Montalcino","DOC",[]],["Rosso di Montepulciano","DOC",[]],["Rosso Orvietano","DOC",["Orvietano Rosso"]],["Rosso Piceno","DOC",["Piceno"]],["Rubino di Cantavenna","DOC",[]],["Ruchè di Castagnole Monferrato","DOCG",[]],["S. Anna di Isola Capo Rizzuto","DOC",[]],["Salaparuta","DOC",[]],["Salice Salentino","DOC",[]],["Sambuca di Sicilia","DOC",[]],["San Colombano al Lambro","DOC",["San Colombano"]],["San Gimignano","DOC",[]],["San Ginesio","DOC",[]],["San Martino della Battaglia","DOC",[]],["San Severo","DOC",[]],["San Torpè","DOC",[]],["Sangue di Giuda dell'Oltrepò Pavese","DOC",["Sangue di Giuda"]],["Sannio","DOC",[]],["Santa Margherita di Belice","DOC",[]],["Sant'Antimo","DOC",[]],["Sardegna Semidano","DOC",[]],["Savuto","DOC",[]],["Scanzo","DOCG",["Moscato di Scanzo"]],["Scavigna","DOC",[]],["Sciacca","DOC",[]],["Serrapetrona","DOC",[]],["Sforzato di Valtellina","DOCG",["Sfursat di Valtellina"]],["Sicilia","DOC",[]],["Siracusa","DOC",[]],["Sizzano","DOC",[]],["Soave","DOC",[]],["Soave Superiore","DOCG",[]],["Sovana","DOC",[]],["Spoleto","DOC",[]],["Squinzano","DOC",[]],["Strevi","DOC",[]],["Suvereto","DOCG",[]],["Tarquinia","DOC",[]],["Taurasi","DOCG",[]],["Tavoliere delle Puglie","DOC",["Tavoliere"]],["Teroldego Rotaliano","DOC",[]],["Terra d'Otranto","DOC",[]],["Terracina","DOC",["Moscato di Terracina"]],["Terratico di Bibbona","DOC",[]],["Terre Alfieri","DOCG",[]],["Terre del Colleoni","DOC",["Colleoni"]],["Terre dell'Alta Val d'Agri","DOC",[]],["Terre di Casole","DOC",[]],["Terre di Cosenza","DOC",[]],["Terre di Offida","DOC",[]],["Terre di Pisa","DOC",[]],["Terre Tollesi Tullum","DOCG",[]],["Tintilia del Molise","DOC",[]],["Todi","DOC",[]],["Torgiano","DOC",[]],["Torgiano Rosso Riserva","DOCG",[]],["Trebbiano d'Abruzzo","DOC",[]],["Trentino","DOC",[]],["Trento","DOC",[]],["Val d'Arbia","DOC",[]],["Val d'Arno di Sopra","DOC",["Valdarno di Sopra"]],["Val di Cornia","DOC",[]],["Val di Cornia Rosso","DOCG",["Rosso della Val di Cornia"]],["Val Polcèvera","DOC",[]],["Valcalepio","DOC",[]],["Valdadige Etschtaler","DOC",[]],["Valdadige Terradeiforti","DOC",["Terradeiforti"]],["Valdichiana toscana","DOC",[]],["Valdinievole","DOC",[]],["Valle d'Aosta","DOC",["Vallée d'Aoste"]],["Valli Ossolane","DOC",[]],["Valpolicella","DOC",[]],["Valpolicella Ripasso","DOC",[]],["Valsusa","DOC",[]],["Valtellina rosso","DOC",["Rosso di Valtellina"]],["Valtellina Superiore","DOCG",[]],["Velletri","DOC",[]],["Venezia","DOC",[]],["Verdicchio dei Castelli di Jesi","DOC",[]],["Verdicchio di Matelica","DOC",[]],["Verdicchio di Matelica Riserva","DOCG",[]],["Verduno Pelaverga","DOC",["Verduno"]],["Vermentino di Gallura","DOCG",[]],["Vermentino di Sardegna","DOC",[]],["Vernaccia di Oristano","DOC",[]],["Vernaccia di San Gimignano","DOCG",[]],["Vernaccia di Serrapetrona","DOCG",[]],["Vesuvio","DOC",[]],["Vicenza","DOC",[]],["Vignanello","DOC",[]],["Vigneti della Serenissima","DOC",["Serenissima"]],["Villamagna","DOC",[]],["Vin Santo del Chianti","DOC",[]],["Vin Santo del Chianti Classico","DOC",[]],["Vin Santo di Carmignano","DOC",[]],["Vin Santo di Montepulciano","DOC",[]],["Vino Nobile di Montepulciano","DOCG",[]],["Vittoria","DOC",[]],["Zagarolo","DOC",[]]];
+const DENOM_IGP=[["Allerona","IGT",[]],["Alpi Retiche","IGT",[]],["Alta Valle della Greve","IGT",[]],["Alto Livenza","IGT",[]],["Alto Mincio","IGT",[]],["Anagni","IGT",[]],["Arghillà","IGT",[]],["Avola","IGT",[]],["Barbagia","IGT",[]],["Basilicata","IGT",[]],["Benaco Bresciano","IGT",[]],["Benevento Beneventano","IGT",[]],["Bergamasca","IGT",[]],["Bettona","IGT",[]],["Calabria","IGT",[]],["Camarro","IGT",[]],["Campania","IGT",[]],["Cannara","IGT",[]],["Castelfranco Emilia","IGT",[]],["Catalanesca del Monte Somma","IGT",[]],["Civitella d'Agliano","IGT",[]],["Colli Cimini","IGT",[]],["Colli del Limbara","IGT",[]],["Colli della Toscana centrale","IGT",[]],["Colli di Salerno","IGT",[]],["Colli Trevigiani","IGT",[]],["Collina del Milanese","IGT",[]],["Colline del Genovesato","IGT",[]],["Colline Savonesi","IGT",[]],["Conselvano","IGT",[]],["Costa Etrusco Romana","IGT",[]],["Costa Toscana","IGT",[]],["Costa Viola","IGT",[]],["Daunia","IGT",[]],["Dugenta","IGT",[]],["Emilia","IGT",["dell'Emilia"]],["Epomeo","IGT",[]],["Fontanarossa di Cerda","IGT",[]],["Forlì","IGT",[]],["Fortana del Taro","IGT",[]],["Frusinate","IGT",["del Frusinate"]],["Isola dei Nuraghi","IGT",[]],["Lazio","IGT",[]],["Liguria di Levante","IGT",[]],["Lipuda","IGT",[]],["Locride","IGT",[]],["Marca Trevigiana","IGT",[]],["Marche","IGT",[]],["Marmilla","IGT",[]],["Mitterberg","IGT",[]],["Montecastelli","IGT",[]],["Montenetto di Brescia","IGT",[]],["Murgia","IGT",[]],["Narni","IGT",[]],["Nurra","IGT",[]],["Ogliastra","IGT",[]],["Osco Terre degli Osci","IGT",[]],["Paestum","IGT",[]],["Palizzi","IGT",[]],["Parteolla","IGT",[]],["Pellaro","IGT",[]],["Planargia","IGT",[]],["Pompeiano","IGT",[]],["Provincia di Mantova","IGT",[]],["Provincia di Nuoro","IGT",[]],["Provincia di Pavia","IGT",[]],["Puglia","IGT",[]],["Quistello","IGT",[]],["Ravenna","IGT",[]],["Roccamonfina","IGT",[]],["Romangia","IGT",[]],["Ronchi di Brescia","IGT",[]],["Ronchi Varesini","IGT",[]],["Rotae","IGT",[]],["Rubicone","IGT",[]],["Sabbioneta","IGT",[]],["Salento","IGT",[]],["Salina","IGT",[]],["Scilla","IGT",[]],["Sebino","IGT",[]],["Sibiola","IGT",[]],["Sillaro","IGT",["Bianco del Sillaro"]],["Spello","IGT",[]],["Tarantino","IGT",[]],["Terrazze dell'Imperiese","IGT",[]],["Terre Abruzzesi o","IGT",["Terre d'Abruzzo"]],["Terre Aquilane","IGT",["Terre de L'Aquila"]],["Terre del Volturno","IGT",[]],["Terre di Veleja","IGT",[]],["Terre Lariane","IGT",[]],["Terre Siciliane","IGT",[]],["Tharros","IGT",[]],["Toscano Toscana","IGT",[]],["Trevenezie Tri Benečije","IGT",[]],["Trexenta","IGT",[]],["Umbria","IGT",[]],["Val di Magra","IGT",[]],["Val di Neto","IGT",[]],["Val Tidone","IGT",[]],["Valcamonica","IGT",[]],["Valdamato","IGT",[]],["Vallagarina","IGT",[]],["Valle Belice","IGT",[]],["Valle del Tirso","IGT",[]],["Valle d'Itria","IGT",[]],["Valli di Porto Pino","IGT",[]],["Veneto","IGT",[]],["Veneto Orientale","IGT",[]],["Venezia Giulia","IGT",[]],["Verona Provincia","IGT",["di Verona Veronese"]],["Vigneti delle Dolomiti Weinberg Dolomiten","IGT",[]]];
+
+/* ---- autocompletamento denominazione: suggerito, mai imposto ---- */
+let denAttiva = -1;
+function denCerca(q){
+  q = q.trim().toLowerCase();
+  if(q.length < 2) return [];
+  const out = [];
+  const scan = (list) => {
+    for(const it of list){
+      if(out.length >= 30) return;
+      const hay = (it[0] + " " + it[2].join(" ")).toLowerCase();
+      if(hay.indexOf(q) >= 0) out.push({nome: it[0], liv: it[1]});
+    }
+  };
+  scan(DENOM_DOP); scan(DENOM_IGP);
+  out.sort((a, b) => {
+    const pa = a.nome.toLowerCase().startsWith(q) ? 0 : 1;
+    const pb = b.nome.toLowerCase().startsWith(q) ? 0 : 1;
+    return pa - pb || a.nome.localeCompare(b.nome, "it");
+  });
+  return out.slice(0, 8);
+}
+function denMostra(){
+  const inp = document.getElementById("denominazione");
+  const box = document.getElementById("denSug");
+  if(!box) return;
+  denAttiva = -1;
+  const res = (document.activeElement === inp) ? denCerca(inp.value) : [];
+  if(!res.length){ box.style.display = "none"; box.innerHTML = ""; return; }
+  box.innerHTML = res.map((r, i) =>
+    '<div class="den-opt" data-i="' + i + '" onmousedown="event.preventDefault();denScegli(' + i + ');" style="padding:9px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;cursor:pointer;font-size:14px;color:#3a2b30;background:#fff;' + (i ? 'border-top:1px solid #f0e8e2;' : '') + '">' +
+    '<span>' + r.nome + '</span><span style="font-size:11px;color:#a59890;flex:none;">' + r.liv + '</span></div>').join("");
+  box.style.display = "";
+}
+function denScegli(i){
+  const box = document.getElementById("denSug");
+  const opt = box && box.querySelector('[data-i="' + i + '"]');
+  if(!opt) return;
+  const inp = document.getElementById("denominazione");
+  inp.value = opt.querySelector("span").textContent;
+  box.style.display = "none";
+  inp.dispatchEvent(new Event("input", {bubbles: true}));
+  try{ if(typeof salvaStatoCorrente === "function") salvaStatoCorrente(); }catch(_e){}
+  try{ if(typeof aggiornaTitoloTab === "function") aggiornaTitoloTab(); }catch(_e){}
+}
+document.getElementById("denominazione").addEventListener("input", denMostra);
+document.getElementById("denominazione").addEventListener("focus", denMostra);
+document.getElementById("denominazione").addEventListener("keydown", ev => {
+  const box = document.getElementById("denSug");
+  const opts = box.querySelectorAll(".den-opt");
+  if(ev.key === "Escape"){ box.style.display = "none"; return; }
+  if(!opts.length) return;
+  if(ev.key === "ArrowDown" || ev.key === "ArrowUp"){
+    ev.preventDefault();
+    denAttiva = (denAttiva + (ev.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+    opts.forEach((o, j) => o.style.background = j === denAttiva ? "#f7efe9" : "#fff");
+  }else if(ev.key === "Enter" && denAttiva >= 0){
+    ev.preventDefault();
+    denScegli(denAttiva);
+  }
+});
+document.addEventListener("click", ev => {
+  const box = document.getElementById("denSug");
+  if(box && box.style.display !== "none" && !(ev.target && ev.target.closest && ev.target.closest("#denSug, #denominazione")))
+    box.style.display = "none";
+});
+
 /* ================= DATA / CALENDARIO ================= */
 function parseDataIT(str){
   if(!str) return "";
@@ -1022,7 +1092,7 @@ function storeDel(a){ try{ localStorage.setItem(KEY_DEL, JSON.stringify(a)); }ca
 
 const REQ = [
   ["degustatore","Degustatore"],["data","Data"],["ora","Ora"],
-  ["tipologia","Tipologia vino"],["denominazione","Denominazione vino"],
+  ["tipologia","Tipologia vino"],
   ["annata","Annata"],["titolo","Titolo alc. %"]
 ];
 
@@ -1076,6 +1146,22 @@ function valida(){
   REQ.forEach(([id,l]) => { const el = document.getElementById(id); if(!el.value.trim()) segna(el, l); });
   const dv = document.getElementById("data").value.trim();
   if(dv && !parseDataIT(dv)) segna(document.getElementById("data"), "Data (formato gg/mm/aaaa)");
+  const denOk = document.getElementById("denominazione").value.trim() !== "";
+  const cOk = document.getElementById("cantina").value.trim() !== "";
+  const fOk = document.getElementById("nomeFantasia").value.trim() !== "";
+  if(!denOk && !(cOk && fOk)){
+    const msg = "Denominazione oppure Cantina + Nome di fantasia";
+    [["denominazione", denOk], ["cantina", cOk], ["nomeFantasia", fOk]].forEach(([id, ok]) => {
+      if(!ok){
+        const el = document.getElementById(id);
+        el.classList.add("miss");
+        el.addEventListener("input", () => el.classList.remove("miss"), {once:true});
+        el.addEventListener("change", () => el.classList.remove("miss"), {once:true});
+      }
+    });
+    mancanti.push(msg);
+    if(!primo) primo = document.getElementById("denominazione");
+  }
   if(document.getElementById("annata").value === "Blend" && !blendSel.length)
     segna(document.getElementById("annata"), "Annate del blend (seleziona almeno un'annata)");
   if(sezioneCompilata("punti"))
@@ -1191,7 +1277,7 @@ function carica(id){
   st.descAperta = sez.desc;
   st.foto = s.foto || "";
   st.editingId = id;
-  apriNuovaTab(st, titoloScheda(s.denominazione, s.annata, s.campione));
+  apriNuovaTab(st, titoloScheda(nomeVino(s), s.annata, s.campione));
 }
 
 /* ================= PDF ================= */
@@ -1228,7 +1314,7 @@ function pdfInfo(s){
   return `<table class="info">
     <tr><td>Degustatore<br><b>${s.degustatore}</b></td><td>Luogo<br><b>${s.luogo}</b></td><td>Data<br><b>${s.data}</b></td><td>Ora<br><b>${s.ora}</b></td></tr>
     <tr><td colspan="2">Tipologia vino<br><b>${s.tipologia}</b></td><td colspan="2">Campione n.<br><b>${s.campione}</b></td></tr>
-    <tr><td colspan="2">Denominazione vino<br><b>${s.denominazione}</b></td><td>Annata<br><b>${s.annata}</b></td><td>Titolo alc.<br><b>${s.titolo}</b></td></tr>
+    <tr><td colspan="2">Denominazione vino<br><b>${nomeVino(s)}</b></td><td>Annata<br><b>${s.annata}</b></td><td>Titolo alc.<br><b>${s.titolo}</b></td></tr>
   </table>`;
 }
 
@@ -1324,7 +1410,7 @@ function eseguiStampa(s, tipo){
   if(tipo !== "desc") html += pdfPaginaPunti(s);
   area.innerHTML = pdfCSS + html;
   const nomeScheda = tipo === "punti" ? "Valutazione a punti" : tipo === "desc" ? "Analitico-descrittiva" : "Valutazione a punti + Analitico-descrittiva";
-  document.title = [s.denominazione, s.annata, s.campione ? "camp. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
+  document.title = [nomeVino(s), s.annata, s.campione ? "camp. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
   setTimeout(() => window.print(), 400);
   setTimeout(() => { document.title = "Schede AIS"; }, 2000);
 }
@@ -1390,7 +1476,7 @@ function aggiornaLista(){
     <div class="saved-item">
       ${s.foto ? `<img src="${s.foto}">` : `<img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 72'><rect width='54' height='72' rx='8' fill='%23722f37'/><text x='27' y='44' font-size='26' text-anchor='middle' fill='white'>🍷</text></svg>">`}
       <div class="info">
-        <b>${s.denominazione || "Senza nome"}</b>
+        <b>${nomeVino(s) || "Senza nome"}</b>
         <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
         <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}</div>
       </div>
@@ -1487,6 +1573,18 @@ function salvaStatoCorrente(){
   if(currentTab && schedeAperte[currentTab]) schedeAperte[currentTab] = statoForm();
 }
 
+/* nome del vino: denominazione se presente, altrimenti Cantina + Nome di fantasia */
+function nomeVino(s){
+  const den = ((s && s.denominazione) || "").trim();
+  if(den) return den;
+  return [(s && s.cantina) || "", (s && s.nomeFantasia) || ""].map(x => (x || "").trim()).filter(Boolean).join(" ");
+}
+function nomeVinoForm(){
+  const den = document.getElementById("denominazione").value.trim();
+  if(den) return den;
+  return [document.getElementById("cantina").value, document.getElementById("nomeFantasia").value].map(x => x.trim()).filter(Boolean).join(" ");
+}
+
 function titoloScheda(den, ann, camp){
   if(!den) return "Nuova scheda";
   return [den, ann || "", camp ? "camp. " + camp : ""].filter(Boolean).join(" - ");
@@ -1508,7 +1606,7 @@ function aggiornaTitoloTab(){
   if(ann === "Blend")
     annTxt = blendSel.length ? "Blend " + blendSel.slice().sort((a, b) => a - b).join(", ") : "Blend";
   tab.querySelector(".tabtitle").textContent = titoloScheda(
-    document.getElementById("denominazione").value.trim(),
+    nomeVinoForm(),
     annTxt,
     document.getElementById("campione").value
   );
