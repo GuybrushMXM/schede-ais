@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.2.3</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.2.4</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -218,6 +218,7 @@
       </button>
       <div id="userMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);min-width:250px;z-index:60;text-align:left;padding:10px;">
         <div id="userMail" style="font-size:12px;color:var(--muted);padding:2px 4px 8px;border-bottom:1px solid #eee;overflow-wrap:anywhere;"></div>
+        <div id="menuScadenza" style="font-size:10px;color:#c9b8b0;padding:6px 4px 0;"></div>
         <div id="menuVerify" style="display:none;border-bottom:1px solid #eee;margin-bottom:8px;">
           <div style="font-size:11px;color:#c98444;padding:6px 4px;">conferma la tua email per attivare la sincronizzazione</div>
           <button onclick="mailVerify()" style="width:100%;border:1px solid #e8b07a;background:transparent;color:#c98444;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">✉️ Reinvia email di verifica</button>
@@ -235,7 +236,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.3</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.4</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -248,6 +249,7 @@
       <div style="font-size:12px;text-align:center;"><a href="#" onclick="mailReset();return false" style="color:#8a7a72;">Password dimenticata?</a></div>
     </div>
     <p id="loginMsg"></p>
+    <div id="loginInfo" style="font-size:11px;color:#8a7a72;margin-top:8px;min-height:14px;"></div>
     <a href="#" onclick="usaOffline();return false;">Continua solo su questo dispositivo</a>
   </div>
 </div>
@@ -1720,6 +1722,14 @@ function salvaAuthSuCookie(){
     }
   }catch(e){}
 }
+function scadenzaToken(){
+  try{
+    const t = pb && pb.authStore && pb.authStore.token;
+    if(!t) return null;
+    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return p && p.exp ? new Date(p.exp * 1000) : null;
+  }catch(e){ return null; }
+}
 function ripristinaAuthDaCookie(){
   try{
     const m = document.cookie.match(new RegExp("(^| )" + AUTH_COOKIE + "=([^;]+)"));
@@ -1977,6 +1987,12 @@ function chiudiUserMenu(){
 function aggiornaMenuUtente(){
   const mv = document.getElementById("menuVerify");
   if(mv) mv.style.display = utenteVerificato() ? "none" : "";
+  const se = document.getElementById("menuScadenza");
+  if(se){
+    const d = (pb && pb.authStore.isValid) ? scadenzaToken() : null;
+    se.textContent = d ? "sessione attiva fino al " + d.toLocaleDateString("it-IT") + " " +
+      d.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) : "";
+  }
 }
 document.addEventListener("click", function(ev){
   const m = document.getElementById("userMenu");
@@ -2141,6 +2157,29 @@ if(pb){
     pb.collection("users").authRefresh().catch(() => {});
   }else{
     document.getElementById("loginOverlay").style.display = "flex";
+    // diagnostica: distingue "token morto troppo presto" da "dati cancellati da iOS"
+    try{
+      const info = document.getElementById("loginInfo");
+      if(info){
+        const raw = localStorage.getItem("pb_auth");
+        let scad = null;
+        try{
+          const j = JSON.parse(raw || "{}");
+          if(j.token){
+            const p = JSON.parse(atob(j.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+            if(p.exp) scad = new Date(p.exp * 1000);
+          }
+        }catch(_e){}
+        if(!raw){
+          info.textContent = "(nessuna sessione salvata su questo dispositivo: iOS ha cancellato i dati del sito)";
+        }else if(scad && scad.getTime() < Date.now()){
+          info.textContent = "(sessione scaduta il " + scad.toLocaleDateString("it-IT") + " alle " +
+            scad.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + " — il token non ha durato 30 giorni)";
+        }else{
+          info.textContent = "(sessione presente ma non valida: da diagnosticare insieme)";
+        }
+      }
+    }catch(_e){}
   }
 }
 
