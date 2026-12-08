@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.2.7</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.3.0</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -236,7 +236,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.7</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.0</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -827,7 +827,9 @@ function calcola(){
 
 /* ================= FOTO ================= */
 let fotoBase64 = "";
+let fotoRimossaManuale = false;
 document.getElementById("foto").addEventListener("change", e => {
+  fotoRimossaManuale = false;
   const f = e.target.files[0];
   if(!f) return;
   const r = new FileReader();
@@ -869,6 +871,7 @@ function rimuoviFoto(){
   if(!fotoBase64) return;
   if(!confirm("Rimuovere la foto da questa scheda?")) return;
   fotoBase64 = "";
+  fotoRimossaManuale = true;
   const fi = document.getElementById("foto");
   if(fi) fi.value = "";
   const pv = document.getElementById("fotoPreview");
@@ -1119,7 +1122,14 @@ function raccogli(){
   s.descrittori = JSON.parse(JSON.stringify(descSel));
   s.punteggio = sezioneCompilata("punti") ? fmtNum(punteggioAttuale) : "";
   s.sezioni = {punti: sezioneCompilata("punti"), desc: sezioneCompilata("desc")};
-  s.foto = fotoBase64;
+  if(fotoBase64){
+    s.foto = fotoBase64;
+    s.fotoCache = true;
+  }else{
+    // foto non in memoria (strippata o in caricamento): preserva il flag dalla copia salvata
+    const orig = load().find(x => String(x.id) === String(s.id));
+    s.fotoCache = !fotoRimossaManuale && !!(orig && orig.fotoCache);
+  }
   return s;
 }
 
@@ -1648,6 +1658,18 @@ function applicaStato(st){
     });
   }
   fotoBase64 = st.foto || "";
+  fotoRimossaManuale = false;
+  if(!fotoBase64 && st.fotoCache){
+    // la foto vive nella Cache API / sul server: scaricala SOLO adesso, senza bloccare l'apertura
+    ripristinaFotoScheda(st).then(f => {
+      if(f){
+        fotoBase64 = f;
+        const im2 = document.getElementById("fotoPreview");
+        if(im2){ im2.src = f; im2.style.display = "block"; }
+        aggiornaBtnFoto();
+      }
+    });
+  }
   const img = document.getElementById("fotoPreview");
   if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
   else img.style.display = "none";
@@ -1743,6 +1765,21 @@ function cacheRipristina(chiave){
     if(typeof caches === "undefined") return Promise.resolve(null);
     return caches.open(CACHE_PERSIST).then(c => c.match(chiave)).then(r => (r ? r.text() : null)).catch(() => null);
   }catch(e){ return Promise.resolve(null); }
+}
+/* recupera la foto di una scheda: prima dalla Cache API, poi dal server (solo quando serve) */
+async function ripristinaFotoScheda(s){
+  try{
+    let f = await cacheRipristina("foto:" + s.id);
+    if(!f && s.sid && online && online()){
+      try{
+        const rec = await pb.collection("schede").getOne(s.sid);
+        const d = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
+        f = (d && d.foto) || null;
+        if(f) cacheSalva("foto:" + s.id, f);
+      }catch(e){}
+    }
+    return f;
+  }catch(e){ return null; }
 }
 
 /* ---- sessione a prova di chiusura: copia a riserva in cookie (iOS può purgare il localStorage delle web app).
@@ -1936,6 +1973,11 @@ async function syncTutto(){
     const visti = new Set();
     const cancellate = loadDel();
     for(const s of load()){
+      // se la scheda ha una foto non presente qui, recuperala (cache o server) prima di qualunque invio
+      if(s.fotoCache && !s.foto){
+        const f = await ripristinaFotoScheda(s);
+        if(f) s.foto = f;
+      }
       if(!s.sid){
         // nuova scheda: creala sul server
         try{
@@ -2005,6 +2047,14 @@ async function syncTutto(){
       risultato.push(srv);
     });
 
+    // le foto restano nella Cache API e sul server: in locale tieni solo il testo (niente più quota esaurita)
+    for(const s of risultato){
+      if(s.foto){
+        cacheSalva("foto:" + s.id, s.foto);
+        s.fotoCache = true;
+        delete s.foto;
+      }
+    }
     store(risultato);
     const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
     if(errori.length) syncErrore("caricamento schede", errori[0]);
