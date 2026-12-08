@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.2.5</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.2.7</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -236,7 +236,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.5</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.2.7</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1082,10 +1082,8 @@ function store(a){
   }catch(e){
     if(!storeErroreMostrato){
       storeErroreMostrato = true;
-      alert("⚠️ Salvataggio locale non riuscito su questo dispositivo.\n\n" +
-        "Cause più comuni su iPhone:\n" +
-        "• spazio di archiviazione del sito esaurito (foto grandi in base64)\n" +
-        "• navigazione in modalità privata\n\n" +
+      alert("⚠️ Spazio di archiviazione del sito esaurito su questo dispositivo (quota 5 MB).\n\n" +
+        "Causa tipica: una scheda con foto molto grande. I tuoi dati sono al sicuro, ma elimina da «Le mie schede» le schede con foto vecchie o grandi per liberare spazio. Riaprendo una scheda vecchia la foto viene ricompressa da sola.\n\n" +
         "Dettaglio tecnico: " + (e && e.name ? e.name + " – " : "") + (e && e.message ? e.message : e));
     }
     console.warn("store fallito", e);
@@ -1654,6 +1652,25 @@ function applicaStato(st){
   if(fotoBase64){ img.src = fotoBase64; img.style.display = "block"; }
   else img.style.display = "none";
   aggiornaBtnFoto();
+  // sanatoria quota: se la foto salvata è ancora grande (scheda vecchia), ricomprimila in background
+  if(fotoBase64 && fotoBase64.length > 500 * 1024){
+    const imgR = new Image();
+    imgR.onload = function(){
+      const MAX = 1280;
+      let w = imgR.width, h = imgR.height;
+      if(w > MAX || h > MAX){
+        if(w >= h){ h = Math.round(h * MAX / w); w = MAX; }
+        else { w = Math.round(w * MAX / h); h = MAX; }
+      }
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(imgR, 0, 0, w, h);
+      fotoBase64 = c.toDataURL("image/jpeg", 0.8);
+      const pv = document.getElementById("fotoPreview");
+      if(pv){ pv.src = fotoBase64; }
+    };
+    imgR.src = fotoBase64;
+  }
   sincronizzaBottoni();
   puntiAperta = !!st.puntiAperta;
   descAperta = !!st.descAperta;
@@ -1906,6 +1923,13 @@ async function syncTutto(){
         server.set(rec.id, parsed);
       }catch(e){}
     });
+    // indice id-locale → record server (per adottare copie esistenti invece di duplicare)
+    const serverByLocal = new Map();
+    server.forEach((srv, sid) => {
+      const k = String(srv.id);
+      if(!serverByLocal.has(k)) serverByLocal.set(k, []);
+      serverByLocal.get(k).push(sid);
+    });
 
     // 2. per ogni scheda locale: crea sul server, aggiorna, adotta la versione remota o elimina
     const risultato = [];
@@ -1924,7 +1948,19 @@ async function syncTutto(){
       const srv = server.get(s.sid);
       if(!srv){
         if(cancellate.indexOf(s.sid) >= 0) continue; // eliminata da un altro dispositivo: toglila anche qui
-        // il record manca sul server: ricreala
+        // il record manca sul server: se esiste già una copia con lo stesso id locale, ADOTTALA invece di duplicare
+        const copie = serverByLocal.get(String(s.id)) || [];
+        const adottabile = copie.find(x => !visti.has(x));
+        if(adottabile){
+          s.sid = adottabile;
+          visti.add(adottabile);
+          try{
+            await pb.collection("schede").update(adottabile, {dati: JSON.stringify(s)});
+          }catch(e){ console.warn("sync update", e); errori.push(e); }
+          risultato.push(s);
+          continue;
+        }
+        // nessuna copia esistente: ricreala
         try{
           const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
           s.sid = rec.id;
@@ -1949,8 +1985,17 @@ async function syncTutto(){
 
     // 3. schede presenti solo sul server: portale in locale, salvo che siano state cancellate qui
     const ancoraPendenti = loadDel();
+    const idLocali = new Set(load().map(x => String(x.id)));
     server.forEach((srv, sid) => {
       if(visti.has(sid) || risultato.some(x => x.sid === sid)) return;
+      if(idLocali.has(String(srv.id))){
+        // copia duplicata sul server di una scheda che ho già in locale: eliminala (con tomba, per gli altri dispositivi)
+        storeDel(loadDel().concat(sid));
+        pb.collection("schede").delete(sid)
+          .then(() => storeDel(loadDel().filter(x => x !== sid)))
+          .catch(() => {});
+        return;
+      }
       if(ancoraPendenti.indexOf(sid) >= 0){
         pb.collection("schede").delete(sid)
           .then(() => storeDel(loadDel().filter(x => x !== sid)))
