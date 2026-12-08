@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.3.0</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.3.1</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -236,7 +236,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.0</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.1</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1292,6 +1292,8 @@ function carica(id){
   st.puntiAperta = sez.punti;
   st.descAperta = sez.desc;
   st.foto = s.foto || "";
+  st.fotoCache = !!s.fotoCache;   // la foto esiste (su server): va scaricata su richiesta
+  st.sid = s.sid || "";           // serve per scaricarla
   st.editingId = id;
   apriNuovaTab(st, titoloScheda(nomeVino(s), s.annata, s.campione));
 }
@@ -1766,19 +1768,14 @@ function cacheRipristina(chiave){
     return caches.open(CACHE_PERSIST).then(c => c.match(chiave)).then(r => (r ? r.text() : null)).catch(() => null);
   }catch(e){ return Promise.resolve(null); }
 }
-/* recupera la foto di una scheda: prima dalla Cache API, poi dal server (solo quando serve) */
+/* recupera la foto di una scheda SOLO dal server, solo quando serve e solo se online.
+   Nessuna copia in cache: la foto non tocca mai il dispositivo (a parte la visualizzazione). */
 async function ripristinaFotoScheda(s){
   try{
-    let f = await cacheRipristina("foto:" + s.id);
-    if(!f && s.sid && online && online()){
-      try{
-        const rec = await pb.collection("schede").getOne(s.sid);
-        const d = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
-        f = (d && d.foto) || null;
-        if(f) cacheSalva("foto:" + s.id, f);
-      }catch(e){}
-    }
-    return f;
+    if(!s.sid || typeof online !== "function" || !online()) return null;
+    const rec = await pb.collection("schede").getOne(s.sid);
+    const d = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
+    return (d && d.foto) || null;
   }catch(e){ return null; }
 }
 
@@ -2047,10 +2044,9 @@ async function syncTutto(){
       risultato.push(srv);
     });
 
-    // le foto restano nella Cache API e sul server: in locale tieni solo il testo (niente più quota esaurita)
+    // le foto restano solo sul server: in locale tieni il testo (niente più quota esaurita, niente cache foto)
     for(const s of risultato){
       if(s.foto){
-        cacheSalva("foto:" + s.id, s.foto);
         s.fotoCache = true;
         delete s.foto;
       }
