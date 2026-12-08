@@ -2,11 +2,11 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAADD0lEQVR42u3dPXITURCFUfmV9kNIzg7YDsSshx2wNgInFEUVssqy+t4+X8zPvDeHnpHNjF++ffp8kf7VsQWCQ3AIDsEhOASH4BAcgkNwCHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BIcEhOPT2rpsX//3Xz1t+2Y8vX3fuz8uq1z7dqIGVRTjexcRCJc04HmRij5JOHB/GoptIG46nsGgl0oPj6Sz6iBwyNhzP0skx/DREj5BDhhFSiCNl33N9HDIcbRWOxL1OPOZjlx15CY70j4hZx3/srFXE4+iQkbWWYzetqO2jrODoHBsp6zp20OpcVtSFo3tszF+jyaFAHBvGxvCVmhxKw7FnbExer8khONSBY9s1ZeyqTQ7Bobe3+v0cNz5UsvMytw7HfY8Y/fW79lgZ98TbI7b+QY+dBR2qyfHRe/36gxcPkisT7/V39Sk5ZFReEUyOcaen7EJzyDBCynFMOx/e7ONMlPs4ZPDRiWP+7nvtk33v9HFCtzJrx0MX5Vv26sKROKgTj9nkUBGO3Pu7uCM/NtGqSyZHupus43fPoTQc264sM9drcigQx57hMXalJocycWwYHpPXaHIoFkf38Bi+upO1g00/NWG+e5cVhePoGB5ZYyNpcjTdfKSs5STuafTPeAtS7ruyjr/ohjTxedTXo/WfffgokRH8UTbFR66MS8FDTZN9RMu4dDwOOdNHuozLwBfG3X0mRp2GacezcXL8OULmzI8OGZe+N/s8l0jBpaTwsiKT455/xx1/i8khk0NwKL3r8vX/945h51PdJofgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkOCQ3AIDsEhODSpjU/Z3/3ShG2PRvbjeOj7M7q5dOJ4ygtV+qBU4Rjykh3vBMOin8ghY9VR7cIx//XWcKgwONSLY/J9X/o9acPkmHkOCj6t+DoHFjtwPFeJr5CCUg5iF4535OK7slLRpxXBITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHJrXb1TQHHCfVr1wAAAAAElFTkSuQmCC">
+<link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png" data-old="iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAADD0lEQVR42u3dPXITURCFUfmV9kNIzg7YDsSshx2wNgInFEUVssqy+t4+X8zPvDeHnpHNjF++ffp8kf7VsQWCQ3AIDsEhOASH4BAcgkNwCHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BIcEhOPT2rpsX//3Xz1t+2Y8vX3fuz8uq1z7dqIGVRTjexcRCJc04HmRij5JOHB/GoptIG46nsGgl0oPj6Sz6iBwyNhzP0skx/DREj5BDhhFSiCNl33N9HDIcbRWOxL1OPOZjlx15CY70j4hZx3/srFXE4+iQkbWWYzetqO2jrODoHBsp6zp20OpcVtSFo3tszF+jyaFAHBvGxvCVmhxKw7FnbExer8khONSBY9s1ZeyqTQ7Bobe3+v0cNz5UsvMytw7HfY8Y/fW79lgZ98TbI7b+QY+dBR2qyfHRe/36gxcPkisT7/V39Sk5ZFReEUyOcaen7EJzyDBCynFMOx/e7ONMlPs4ZPDRiWP+7nvtk33v9HFCtzJrx0MX5Vv26sKROKgTj9nkUBGO3Pu7uCM/NtGqSyZHupus43fPoTQc264sM9drcigQx57hMXalJocycWwYHpPXaHIoFkf38Bi+upO1g00/NWG+e5cVhePoGB5ZYyNpcjTdfKSs5STuafTPeAtS7ruyjr/ohjTxedTXo/WfffgokRH8UTbFR66MS8FDTZN9RMu4dDwOOdNHuozLwBfG3X0mRp2GacezcXL8OULmzI8OGZe+N/s8l0jBpaTwsiKT455/xx1/i8khk0NwKL3r8vX/945h51PdJofgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkOCQ3AIDsEhODSpjU/Z3/3ShG2PRvbjeOj7M7q5dOJ4ygtV+qBU4Rjykh3vBMOin8ghY9VR7cIx//XWcKgwONSLY/J9X/o9acPkmHkOCj6t+DoHFjtwPFeJr5CCUg5iF4535OK7slLRpxXBITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHJrXb1TQHHCfVr1wAAAAAElFTkSuQmCC">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.4.7</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.4.9</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -242,7 +242,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.7</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.9</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1778,7 +1778,7 @@ const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione
 const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicita","sapidita"];
 
 function raccogli(){
-  const s = {id: Date.now(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
+  const s = {id: Date.now() + Math.random(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
   ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","cantina","nomeFantasia"].forEach(k => s[k] = document.getElementById(k).value);
   s.data = parseDataIT(s.data) || s.data;
   if(s.annata === "Blend")
@@ -1999,9 +1999,9 @@ const pdfCSS = `<style>
 
 function pdfInfo(s){
   return `<table class="info">
-    <tr><td>Degustatore<br><b>${s.degustatore}</b></td><td>Luogo<br><b>${s.luogo}</b></td><td>Data<br><b>${s.data}</b></td><td>Ora<br><b>${s.ora}</b></td></tr>
-    <tr><td colspan="2">Tipologia vino<br><b>${s.tipologia}</b></td><td colspan="2">Campione n.<br><b>${s.campione}</b></td></tr>
-    <tr><td colspan="2">Denominazione vino<br><b>${nomeVino(s)}</b></td><td>Annata<br><b>${s.annata}</b></td><td>Titolo alc.<br><b>${s.titolo}</b></td></tr>
+    <tr><td>Degustatore<br><b>${esc(s.degustatore)}</b></td><td>Luogo<br><b>${esc(s.luogo)}</b></td><td>Data<br><b>${esc(s.data)}</b></td><td>Ora<br><b>${esc(s.ora)}</b></td></tr>
+    <tr><td colspan="2">Tipologia vino<br><b>${esc(s.tipologia)}</b></td><td colspan="2">Campione n.<br><b>${esc(s.campione)}</b></td></tr>
+    <tr><td colspan="2">Denominazione vino<br><b>${esc(nomeVino(s))}</b></td><td>Annata<br><b>${esc(s.annata)}</b></td><td>Titolo alc.<br><b>${esc(s.titolo)}</b></td></tr>
   </table>`;
 }
 
@@ -2027,7 +2027,7 @@ function pdfTabellaPunti(s){
 function descrittoriTesto(s){
   if(!s.descrittori || !Object.keys(s.descrittori).length) return "—";
   return Object.keys(s.descrittori).map(f =>
-    s.descrittori[f].length ? `${f}: ${s.descrittori[f].join(", ")}` : f).join("  ·  ");
+    s.descrittori[f].length ? `${esc(f)}: ${s.descrittori[f].map(esc).join(", ")}` : esc(f)).join("  ·  ");
 }
 
 function pdfSezione(titolo, target, s){
@@ -2037,7 +2037,7 @@ function pdfSezione(titolo, target, s){
     if(!v || v === "—") return;
     rows += `<tr><td>${l}</td><td>${v}</td></tr>`;
   });
-  rows += `<tr><td>Osservazioni</td><td>${s["note_"+target] || ""}</td></tr>`;
+  rows += `<tr><td>Osservazioni</td><td>${esc(s["note_"+target] || "")}</td></tr>`;
   return `<div class="sezblocco"><div class="sez">${titolo}</div><table class="vals">${rows}</table></div>`;
 }
 
@@ -2149,6 +2149,12 @@ function azzeraTutto(){
   document.getElementById("ora").value = new Date().toTimeString().slice(0,5);
 }
 
+/* escape HTML per ogni dato utente inserito nel markup (anti-XSS / anti-rottura layout) */
+function esc(x){
+  return String(x == null ? "" : x)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 const fotoMemoria = {};
 function placeholderFoto(){
   return "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 72'><rect width='54' height='72' rx='8' fill='%23722f37'/><text x='27' y='44' font-size='26' text-anchor='middle' fill='white'>🍷</text></svg>";
@@ -2285,21 +2291,21 @@ function popolaFiltri(){
     const campo = map[id][0], etichetta = map[id][1];
     const attuale = el.value;
     el.innerHTML = '<option value="">' + etichetta + '</option>' +
-      valorDistinct(campo).map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
+      valorDistinct(campo).map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join("");
     el.value = attuale;
   });
   const fr = document.getElementById("fReg");
   if(fr){
     const attuale = fr.value;
     fr.innerHTML = '<option value="">Regione: tutte</option>' +
-      regioniDelleSchede().map(v => '<option value="' + v + '">' + v + '</option>').join("");
+      regioniDelleSchede().map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join("");
     fr.value = attuale;
   }
   const fd = document.getElementById("fDisc");
   if(fd){
     const attuale = fd.value;
     fd.innerHTML = '<option value="">Disciplinare: tutti</option>' +
-      valorDistinct("denominazione").filter(v => DENOM_TO_REGIONS[v.trim().toLowerCase()]).map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
+      valorDistinct("denominazione").filter(v => DENOM_TO_REGIONS[v.trim().toLowerCase()]).map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join("");
     fd.value = attuale;
   }
 }
@@ -2352,7 +2358,7 @@ function aggiornaLista(){
     <div class="saved-item">
       ${thumbScheda(s)}
       <div class="info">
-        <b>${[s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ") || "Senza nome"}</b>
+        <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
         <div style="display:flex;align-items:center;gap:10px;margin-top:3px;">
           <div style="flex:1;min-width:0;">
             <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
@@ -2656,7 +2662,7 @@ function salvaAuthSuCookie(){
       cacheSalva("pb_auth", raw);
       const d = new Date();
       d.setTime(d.getTime() + 32 * 24 * 3600 * 1000);
-      document.cookie = AUTH_COOKIE + "=" + encodeURIComponent(raw) + "; expires=" + d.toUTCString() + "; path=/; SameSite=Lax";
+      document.cookie = AUTH_COOKIE + "=" + encodeURIComponent(raw) + "; expires=" + d.toUTCString() + "; path=/; SameSite=Lax; Secure";
     }else{
       cancellaAuthCookie();
     }
@@ -2681,6 +2687,39 @@ function ripristinaAuthDaCookie(){
 function cancellaAuthCookie(){
   try{ document.cookie = AUTH_COOKIE + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"; }catch(e){}
 }
+/* conferme email / reset password dai link nelle mail: gestite dentro l'app sul dominio custom */
+async function gestisciAuthHash(){
+  const h = location.hash || "";
+  const mv = h.match(/^#\/auth\/confirm-verification\/(.+)$/);
+  const mp = h.match(/^#\/auth\/confirm-password-reset\/(.+)$/);
+  if(!mv && !mp) return;
+  try{
+    if(mv){
+      await pb.collection("users").confirmVerification(mv[1]);
+      alert("Email verificata! La sincronizzazione è ora attiva su tutti i dispositivi.");
+    }else{
+      const p1 = prompt("Scegli una nuova password (minimo 8 caratteri):");
+      if(p1 !== null){
+        if(p1.length < 8){
+          alert("La password deve avere almeno 8 caratteri.");
+          history.replaceState(null, "", location.pathname + location.search);
+          return;
+        }
+        const p2 = prompt("Conferma la nuova password:");
+        if(p2 === null){
+          history.replaceState(null, "", location.pathname + location.search);
+          return;
+        }
+        await pb.collection("users").confirmPasswordReset(mp[1], p1, p2);
+        alert("Password aggiornata! Accedi con la nuova password.");
+      }
+    }
+  }catch(e){
+    alert("Operazione non riuscita: " + (e && e.message ? e.message : e) + "\n\nSe il link è scaduto, richiedi una nuova email.");
+  }
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
 /* ================= POCKETBASE / SYNC ================= */
 const PB_URL = "https://schede.tail561c5a.ts.net";
 let pb = null;
@@ -2731,6 +2770,7 @@ let pb = null;
     }
     /* inizializzazione sessione (prima era a fine script, ora qui perché pb nasce asincrono) */
     pb.authStore.onChange(() => { salvaAuthSuCookie(); dopoLogin(); }, true);
+    gestisciAuthHash();
     if(pb.authStore.isValid){
       pb.collection("users").authRefresh().catch(() => {});
     }else{
@@ -2807,9 +2847,16 @@ async function syncTutto(){
     // 1. tira giù tutto dal server (confronto per-scheda: vince la copia con timestamp più recente)
     let serverRecs = [];
     try{
-      const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200", {headers:{Authorization:"Bearer " + pb.authStore.token}});
-      if(!r.ok) throw new Error("HTTP " + r.status);
-      serverRecs = (await r.json()).items || [];
+      let pagina = 1;
+      while(true){
+        const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200&page=" + pagina, {headers:{Authorization:"Bearer " + pb.authStore.token}});
+        if(!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        serverRecs = serverRecs.concat(j.items || []);
+        if((j.items || []).length < 200) break;
+        pagina++;
+        if(pagina > 50) break; // paracadute: ~10.000 record di massima copertura
+      }
     }catch(e){
       console.warn("sync pull", e);
       syncErrore("download", e);
@@ -2980,17 +3027,15 @@ function dopoLogin(){
   document.getElementById("loginOverlay").style.display = "none";
   const m = pb.authStore.model;
 
-  /* cambio utente su questo dispositivo: ripulisci i dati locali del precedente account */
-  let lastUser = "";
-  try{ lastUser = localStorage.getItem("ais_lastuser") || ""; }catch(e){}
-  if(lastUser && lastUser !== m.id){
-    try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_DEL); }catch(e){}
-    memSchede = null;
-    try{ if(typeof caches !== "undefined") caches.delete(CACHE_PERSIST); }catch(e){}
-    for(const k in fotoMemoria) delete fotoMemoria[k];
-    aggiornaLista();
-  }
-  try{ localStorage.setItem("ais_lastuser", m.id); }catch(e){}
+  /* a ogni login la cache locale viene azzerata (il server è la fonte di verità):
+     si tengono solo le schede mai arrivate sul server (senza sid), che la sync caricherà subito dopo */
+  try{
+    store(load().filter(s => !s.sid));
+    if(typeof caches !== "undefined") caches.delete(CACHE_PERSIST);
+  }catch(e){}
+  memSchede = null;
+  for(const k in fotoMemoria) delete fotoMemoria[k];
+  aggiornaLista();
 
   document.getElementById("userChip").style.display = "flex";
   const nome = m.name || m.email || "Utente";
@@ -3038,7 +3083,7 @@ function esportaDiagnostica(){
   try{
     const scad = (typeof scadenzaToken === "function") ? scadenzaToken() : null;
     const info = {
-      versione: "1.3.2",
+      versione: (function(){ const e = document.querySelector("h1 .ver"); return e ? e.textContent : "?"; })(),
       quando: new Date().toISOString(),
       online: (typeof online === "function") ? online() : null,
       utente: (pb && pb.authStore.model) ? {
@@ -3261,10 +3306,11 @@ aggiornaLista();
 
 /* l'inizializzazione della sessione avviene nel blocco asincrono di creazione di pb (vedi sopra) */
 
-// sincronizzazione automatica: quando la pagina torna visibile/in primo piano e ogni 45 secondi
+// sincronizzazione automatica: a focus/visibilità subito, poi ogni 3 minuti (le foto viaggiano col payload:
+// con il campo dati unico la pull è pesante, la frequenza la compensa finché le foto non diventano un campo FILE)
 window.addEventListener("focus", () => syncTutto());
 document.addEventListener("visibilitychange", () => { if(!document.hidden) syncTutto(); });
-setInterval(() => { if(!document.hidden) syncTutto(); }, 45000);
+setInterval(() => { if(!document.hidden) syncTutto(); }, 180000);
 </script>
 </body>
 </html>
