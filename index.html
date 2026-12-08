@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.3.2</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.3.5</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -227,7 +227,7 @@
         <button onclick="syncTutto();chiudiUserMenu()" title="Sincronizza ora" style="width:100%;border:1px solid var(--wine);background:transparent;color:var(--wine);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">☁️ Sincronizza</button>
         <button onclick="logout()" title="Esci" style="width:100%;border:none;background:var(--wine);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">Esci</button>
         <button onclick="eliminaAccount()" title="Elimina il tuo account e tutti i tuoi dati" style="width:100%;border:1px solid #e8a0a8;background:transparent;color:#e8a0a8;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;">Elimina account</button>
-        <button onclick="esportaDiagnostica();chiudiUserMenu()" title="Scarica un file di diagnostica da inviare per il supporto" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-top:6px;">🩺 Esporta diagnostica</button>
+        <button id="btnDiag" onclick="esportaDiagnostica();chiudiUserMenu()" title="Scarica un file di diagnostica da inviare per il supporto" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-top:6px;">🩺 Esporta diagnostica</button>
       </div>
     </div>
     <small id="syncStatus" style="flex-basis:100%;text-align:right;font-size:10px;line-height:1.3;"></small>
@@ -237,7 +237,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.2</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1534,13 +1534,85 @@ function thumbScheda(s){
   return `<img src="${placeholderFoto()}">`;
 }
 
+/* ---- filtri dello storico ---- */
+let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:""};
+function assicuraBarraFiltri(){
+  const lista = document.getElementById("listaSchede");
+  if(!lista || document.getElementById("filtriBarra")) return;
+  if(!document.getElementById("stileFiltri")){
+    const st = document.createElement("style");
+    st.id = "stileFiltri";
+    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;max-width:165px;}";
+    document.head.appendChild(st);
+  }
+  const barra = document.createElement("div");
+  barra.id = "filtriBarra";
+  barra.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;";
+  barra.innerHTML =
+    '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;aggiornaLista()">' +
+    '<select id="fDeg" onchange="filtri.degustatore=this.value;aggiornaLista()"></select>' +
+    '<select id="fTip" onchange="filtri.tipologia=this.value;aggiornaLista()"></select>' +
+    '<select id="fAnn" onchange="filtri.annata=this.value;aggiornaLista()"></select>' +
+    '<select id="fLuo" onchange="filtri.luogo=this.value;aggiornaLista()"></select>' +
+    '<select id="fVot" onchange="filtri.voto=this.value;aggiornaLista()"><option value="">Voto: tutti</option><option value="90">Voto ≥ 90</option><option value="85">Voto ≥ 85</option><option value="80">Voto ≥ 80</option><option value="70">Voto ≥ 70</option></select>' +
+    '<button type="button" onclick="azzeraFiltri()" title="Azzera filtri" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;">✕</button>';
+  lista.parentNode.insertBefore(barra, lista);
+}
+function azzeraFiltri(){
+  filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:""};
+  ["fTesto","fDeg","fTip","fAnn","fLuo","fVot"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
+  aggiornaLista();
+}
+function valorDistinct(campo){
+  const visti = {}, out = [];
+  load().forEach(s => {
+    const v = (s[campo] || "").trim();
+    if(v && !visti[v]){ visti[v] = true; out.push(v); }
+  });
+  return out.sort((x, y) => x.localeCompare(y, "it"));
+}
+function popolaFiltri(){
+  const map = {fDeg:["degustatore","Degustatore: tutti"], fTip:["tipologia","Tipologia: tutti"], fAnn:["annata","Annata: tutte"], fLuo:["luogo","Luogo: tutti"]};
+  Object.keys(map).forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    const campo = map[id][0], etichetta = map[id][1];
+    const attuale = el.value;
+    el.innerHTML = '<option value="">' + etichetta + '</option>' +
+      valorDistinct(campo).map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
+    el.value = attuale;
+  });
+}
+function schedaFiltrata(s){
+  const t = filtri.testo.trim().toLowerCase();
+  if(t){
+    const hay = ((s.denominazione || "") + " " + (s.cantina || "") + " " + (s.nomeFantasia || "")).toLowerCase();
+    if(hay.indexOf(t) < 0) return false;
+  }
+  if(filtri.degustatore && (s.degustatore || "").trim() !== filtri.degustatore) return false;
+  if(filtri.tipologia && (s.tipologia || "").trim() !== filtri.tipologia) return false;
+  if(filtri.annata && (s.annata || "").trim() !== filtri.annata) return false;
+  if(filtri.luogo && (s.luogo || "").trim() !== filtri.luogo) return false;
+  if(filtri.voto){
+    const p = parseFloat(String(s.punteggio || "").replace(",", "."));
+    if(isNaN(p) || p < parseFloat(filtri.voto)) return false;
+  }
+  return true;
+}
+
 function aggiornaLista(){
-  const a = load();
+  assicuraBarraFiltri();
+  popolaFiltri();
+  const tutte = load();
+  const a = tutte.filter(schedaFiltrata);
   const badge = document.getElementById("countBadge");
   badge.style.display = a.length ? "inline-block" : "none";
-  badge.textContent = a.length;
+  badge.textContent = a.length + (a.length !== tutte.length ? "/" + tutte.length : "");
   const el = document.getElementById("listaSchede");
-  if(!a.length){ el.innerHTML = `<div class="empty">Nessuna scheda salvata.<br>Compila la scheda e tocca "Salva".</div>`; return; }
+  if(!a.length){
+    el.innerHTML = `<div class="empty">${tutte.length ? "Nessuna scheda corrisponde ai filtri." : 'Nessuna scheda salvata.<br>Compila la scheda e tocca "Salva".'}</div>`;
+    return;
+  }
   el.innerHTML = a.map(s => {
     const sez = sezioniDi(s);
     const stampabile = sez.punti || sez.desc;
@@ -1926,7 +1998,7 @@ let pb = null;
               if(p.exp) scad = new Date(p.exp * 1000);
             }
           }catch(_e){}
-          if(!rawAuth) info.textContent = "(nessuna sessione salvata su questo dispositivo: iOS ha cancellato i dati del sito)";
+          if(!rawAuth) info.textContent = "(nessuna sessione salvata su questo dispositivo: il browser ha cancellato i dati del sito)";
           else if(scad && scad.getTime() < Date.now()) info.textContent = "(sessione scaduta il " + scad.toLocaleDateString("it-IT") + " alle " + scad.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + " — il token non ha durato 30 giorni)";
           else info.textContent = "(sessione presente ma non valida: da diagnosticare insieme)";
         }
@@ -2266,6 +2338,11 @@ function aggiornaMenuUtente(){
     const d = (pb && pb.authStore.isValid) ? scadenzaToken() : null;
     se.textContent = d ? "sessione attiva fino al " + d.toLocaleDateString("it-IT") + " " +
       d.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) : "";
+  }
+  const bd = document.getElementById("btnDiag");
+  if(bd){
+    const email = ((pb && pb.authStore.model && pb.authStore.model.email) || "").toLowerCase();
+    bd.style.display = (email === "valerio.favale@gmail.com") ? "" : "none";
   }
 }
 document.addEventListener("click", function(ev){
