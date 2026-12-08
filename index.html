@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.4.2</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.4.3</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -242,7 +242,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.2</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.3</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2212,7 +2212,7 @@ function assicuraBarraFiltri(){
   if(!document.getElementById("stileFiltri")){
     const st = document.createElement("style");
     st.id = "stileFiltri";
-    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;max-width:165px;} #filtriBarra input{width:100%;box-sizing:border-box;}";
+    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;max-width:165px;} #filtriBarra input{width:100%;box-sizing:border-box;} .saved-item{display:flex !important;gap:10px !important;align-items:flex-start !important;padding:12px !important;} .saved-item .info{flex:1 1 0% !important;min-width:0 !important;} .saved-item .info b{display:block !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;} .saved-item button{flex:0 0 auto !important;}";
     document.head.appendChild(st);
   }
   const wrap = document.createElement("div");
@@ -2360,14 +2360,14 @@ function aggiornaLista(){
     <div class="saved-item">
       ${thumbScheda(s)}
       <div class="info">
-        <b>${nomeVino(s) || "Senza nome"}</b>
+        <b>${[s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(" — ") || "Senza nome"}</b>
         <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
         <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}</div>
       </div>
       <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
       ${stampabile ? `<button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>` : ""}
-      ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
       <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
+      ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
     </div>`;
   }).join("");
 }
@@ -2389,15 +2389,16 @@ function sezioniDi(s){
   return {punti: !!s.aspetto, desc: !!(s.limpidezza || s.dolcezza)};
 }
 
-function elimina(id){
+async function elimina(id){
   if(!confirm("Eliminare questa scheda?")) return;
   const rec = load().find(x => x.id === id);
   store(load().filter(x => x.id !== id));
+  aggiornaLista();
   if(rec && rec.sid){
     storeDel(loadDel().concat(rec.sid)); // tomba: ricorda la cancellazione per gli altri dispositivi
-    syncDelete(rec.sid);
+    await syncDelete(rec.sid);
   }
-  aggiornaLista();
+  syncTutto();
 }
 
 function cancellaTutto(){
@@ -2569,10 +2570,17 @@ function applicaStato(st){
   }
 }
 
+/* snapshot dello stato scheda (senza foto/aperture sezioni): serve a chiudere senza conferma se nulla è cambiato */
+function snapStato(){
+  const s = statoForm();
+  delete s.foto; delete s.puntiAperta; delete s.descAperta;
+  return s;
+}
 function attivaTabScheda(key){
   salvaStatoCorrente();
   currentTab = key;
   applicaStato(schedeAperte[key]);
+  schedeAperte[key]._snap = JSON.stringify(snapStato());
   showTab("nuova", document.getElementById("tab_" + key));
   window.scrollTo({top:0});
 }
@@ -2598,7 +2606,8 @@ function apriNuovaTab(st, titolo){
 
 function chiudiTabScheda(ev, key){
   ev.stopPropagation();
-  if(statoHaContenuti(schedeAperte[key]) && !confirm("Chiudere questa scheda senza salvare?")) return;
+  const snap = schedeAperte[key] && schedeAperte[key]._snap;
+  if(snap && JSON.stringify(snapStato()) !== snap && !confirm("Chiudere questa scheda senza salvare?")) return;
   delete schedeAperte[key];
   const t = document.getElementById("tab_" + key);
   if(t) t.remove();
