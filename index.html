@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.3.5</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.3.8</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -237,7 +237,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.5</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.8</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -876,6 +876,35 @@ function ricomprimiFotoBase64(b64){
     img.src = b64;
   });
 }
+/* ---- autocomplete per cantina e nome di fantasia: suggerisce i valori già usati nelle schede ---- */
+function attivaSuggestInput(inputId, campo){
+  const inp = document.getElementById(inputId);
+  if(!inp) return;
+  const sug = document.createElement("div");
+  sug.id = inputId + "Sug";
+  sug.style.cssText = "display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:60;overflow:hidden;";
+  inp.parentElement.style.position = "relative";
+  inp.parentElement.appendChild(sug);
+  inp.addEventListener("input", () => {
+    const q = inp.value.trim().toLowerCase();
+    if(q.length < 2){ sug.style.display = "none"; sug.innerHTML = ""; return; }
+    const vals = valorDistinct(campo).filter(v => v.toLowerCase().indexOf(q) >= 0).slice(0, 6);
+    if(!vals.length){ sug.style.display = "none"; sug.innerHTML = ""; return; }
+    sug.innerHTML = "";
+    vals.forEach(v => {
+      const d = document.createElement("div");
+      d.textContent = v;
+      d.style.cssText = "padding:8px 10px;cursor:pointer;font-size:13px;border-top:1px solid #f0e8e2;background:#fff;color:#3a2b30;";
+      d.addEventListener("mousedown", ev => { ev.preventDefault(); inp.value = v; sug.style.display = "none"; });
+      sug.appendChild(d);
+    });
+    sug.style.display = "";
+  });
+  inp.addEventListener("blur", () => setTimeout(() => { sug.style.display = "none"; }, 150));
+}
+attivaSuggestInput("cantina", "cantina");
+attivaSuggestInput("nomeFantasia", "nomeFantasia");
+
 function renderGalleria(){
   const box = document.getElementById("fotoGalleria");
   if(!box) return;
@@ -937,6 +966,589 @@ function prendiPosizione(btn){
 /* MASAF - DOP agg.18.03.2026 (411: 332 DOC + 79 DOCG) + IGP agg.13.05.2026 (111). Suggerimento, mai vincolo. */
 const DENOM_DOP=[["Abruzzo","DOC",[]],["Aglianico del Taburno","DOCG",[]],["Aglianico del Vulture","DOC",[]],["Aglianico del Vulture Superiore","DOCG",[]],["Alba","DOC",[]],["Albugnano","DOC",[]],["Alcamo","DOC",[]],["Aleatico di Gradoli","DOC",[]],["Aleatico di Puglia","DOC",[]],["Alezio","DOC",[]],["Alghero","DOC",[]],["Alta Langa","DOCG",[]],["Alto Adige","DOC",["dell'Alto Adige Südtirol Südtiroler"]],["Amarone della Valpolicella","DOCG",[]],["Amelia","DOC",[]],["Ansonica Costa dell'Argentario","DOC",[]],["Aprilia","DOC",[]],["Arborea","DOC",[]],["Arcole","DOC",[]],["Asolo Montello","DOC",["Montello Asolo"]],["Asolo Prosecco","DOCG",["Asolo"]],["Assisi","DOC",[]],["Asti","DOCG",[]],["Atina","DOC",[]],["Aversa","DOC",[]],["Bagnoli di Sopra","DOC",["Bagnoli"]],["Bagnoli Friularo","DOCG",["Friularo di Bagnoli"]],["Barbaresco","DOCG",[]],["Barbera d'Alba","DOC",[]],["Barbera d'Asti","DOCG",[]],["Barbera del Monferrato","DOC",[]],["Barbera del Monferrato Superiore","DOCG",[]],["Barco Reale di Carmignano","DOC",[]],["Bardolino","DOC",[]],["Bardolino Superiore","DOCG",[]],["Barletta","DOC",[]],["Barolo","DOCG",[]],["Bianchello del Metauro","DOC",[]],["Bianco Capena","DOC",[]],["Bianco dell'Empolese","DOC",[]],["Bianco di Pitigliano","DOC",[]],["Biferno","DOC",[]],["Bivongi","DOC",[]],["Boca","DOC",[]],["Bolgheri","DOC",[]],["Bolgheri Sassicaia","DOC",[]],["Bonarda dell'Oltrepò Pavese","DOC",[]],["Bosco Eliceo","DOC",[]],["Botticino","DOC",[]],["Brachetto d'Acqui","DOCG",["Acqui"]],["Bramaterra","DOC",[]],["Breganze","DOC",[]],["Brindisi","DOC",[]],["Brunello di Montalcino","DOCG",[]],["Buttafuoco dell'Oltrepò Pavese","DOC",["Buttafuoco"]],["Cacc'e mmitte di Lucera","DOC",[]],["Cagliari","DOC",[]],["Calosso","DOC",[]],["Campi Flegrei","DOC",[]],["Campidano di Terralba","DOC",["Terralba"]],["Canavese","DOC",[]],["Candia dei Colli Apuani","DOC",[]],["Canelli","DOCG",[]],["Cannellino di Frascati","DOCG",[]],["Cannonau di Sardegna","DOC",[]],["Capalbio","DOC",[]],["Capri","DOC",[]],["Capriano del Colle","DOC",[]],["Carema","DOC",[]],["Carignano del Sulcis","DOC",[]],["Carmignano","DOCG",[]],["Carso","DOC",["Carso - Kras"]],["Casauria","DOCG",[]],["Casavecchia di Pontelatone","DOC",[]],["Casteggio","DOC",[]],["Castel del Monte","DOC",[]],["Castel del Monte Bombino Nero","DOCG",[]],["Castel del Monte Nero di Troia Riserva","DOCG",[]],["Castel del Monte Rosso Riserva","DOCG",[]],["Castel San Lorenzo","DOC",[]],["Casteller","DOC",[]],["Castelli di Jesi Verdicchio Riserva","DOCG",[]],["Castelli Romani","DOC",[]],["Cellatica","DOC",[]],["Cerasuolo d'Abruzzo","DOC",[]],["Cerasuolo di Vittoria","DOCG",[]],["Cerveteri","DOC",[]],["Cesanese del Piglio","DOCG",["Piglio"]],["Cesanese di Affile","DOC",["Affile"]],["Cesanese di Olevano Romano","DOC",["Olevano Romano"]],["Chianti","DOCG",[]],["Chianti Classico","DOCG",[]],["Cilento","DOC",[]],["Cinque Terre","DOC",["Cinque Terre Sciacchetrà"]],["Circeo","DOC",[]],["Cirò","DOC",[]],["Cirò Classico","DOCG",[]],["Cisterna d'Asti","DOC",[]],["Colli Albani","DOC",[]],["Colli Altotiberini","DOC",[]],["Colli Berici","DOC",[]],["Colli Bolognesi","DOC",[]],["Colli Bolognesi Pignoletto","DOCG",[]],["Colli del Trasimeno","DOC",["Trasimeno"]],["Colli della Sabina","DOC",[]],["Colli dell'Etruria Centrale","DOC",[]],["Colli di Conegliano","DOCG",[]],["Colli di Faenza","DOC",[]],["Colli di Luni","DOC",[]],["Colli di Parma","DOC",[]],["Colli di Scandiano e di Canossa","DOC",[]],["Colli d'Imola","DOC",[]],["Colli Etruschi Viterbesi Tuscia","DOC",[]],["Colli Euganei","DOC",[]],["Colli Euganei Fior d'Arancio","DOCG",["Fior d'Arancio Colli Euganei"]],["Colli Lanuvini","DOC",[]],["Colli Maceratesi","DOC",[]],["Colli Martani","DOC",[]],["Colli Orientali del Friuli Picolit","DOCG",[]],["Colli Perugini","DOC",[]],["Colli Pesaresi","DOC",[]],["Colli Piacentini","DOC",[]],["Colli Romagna centrale","DOC",[]],["Colli Tortonesi","DOC",[]],["Collina Torinese","DOC",[]],["Colline di Levanto","DOC",[]],["Colline Joniche Tarantine","DOC",[]],["Colline Lucchesi","DOC",[]],["Colline Novaresi","DOC",[]],["Colline Saluzzesi","DOC",[]],["Collio Goriziano","DOC",["Collio"]],["Conegliano Valdobbiadene - Prosecco","DOCG",["Conegliano - Prosecco Valdobbiadene - Prosecco"]],["Cònero","DOCG",[]],["Contea di Sclafani","DOC",["Valledolmo-Contea di Sclafani"]],["Contessa Entellina","DOC",[]],["Controguerra","DOC",[]],["Copertino","DOC",[]],["Cori","DOC",[]],["Cortese dell'Alto Monferrato","DOC",[]],["Corti Benedettine del Padovano","DOC",[]],["Cortona","DOC",[]],["Costa d'Amalfi","DOC",[]],["Coste della Sesia","DOC",[]],["Curtefranca","DOC",[]],["Custoza","DOC",[]],["Delia Nivolelli","DOC",[]],["delle Venezie Beneških okolišev","DOC",[]],["Dogliani","DOCG",[]],["Dolcetto d'Acqui","DOC",[]],["Dolcetto d'Alba","DOC",[]],["Dolcetto d'Asti","DOC",[]],["Dolcetto di Diano d'Alba","DOCG",["Diano d'Alba"]],["Dolcetto di Ovada","DOC",[]],["Dolcetto di Ovada Superiore","DOCG",["Ovada"]],["Elba","DOC",[]],["Elba Aleatico Passito","DOCG",["Aleatico Passito dell'Elba"]],["Eloro","DOC",[]],["Emilia-Romagna","DOC",[]],["Erbaluce di Caluso","DOCG",["Caluso"]],["Erice","DOC",[]],["Esino","DOC",[]],["Est! Est!! Est!! di Montefiascone","DOC",[]],["Etna","DOC",[]],["Falanghina del Sannio","DOC",[]],["Falerio","DOC",[]],["Falerno del Massico","DOC",[]],["Fara","DOC",[]],["Faro","DOC",[]],["Fiano di Avellino","DOCG",[]],["Franciacorta","DOCG",[]],["Frascati","DOC",[]],["Frascati Superiore","DOCG",[]],["Freisa d'Asti","DOC",[]],["Freisa di Chieri","DOC",[]],["Friuli","DOC",["Friuli Venezia Giulia / Furlanija / Furlanija Julijska krajina"]],["Friuli Annia","DOC",[]],["Friuli Aquileia","DOC",[]],["Friuli Colli Orientali","DOC",[]],["Friuli Grave","DOC",[]],["Friuli Isonzo","DOC",["Isonzo del Friuli"]],["Friuli Latisana","DOC",[]],["Gabiano","DOC",[]],["Galatina","DOC",[]],["Galluccio","DOC",[]],["Gambellara","DOC",[]],["Garda","DOC",[]],["Garda Colli Mantovani","DOC",[]],["Gattinara","DOCG",[]],["Gavi","DOCG",["Cortese di Gavi"]],["Genazzano","DOC",[]],["Ghemme","DOCG",[]],["Gioia del Colle","DOC",[]],["Girò di Cagliari","DOC",[]],["Golfo del Tigullio - Portofino","DOC",["Portofino"]],["Grance Senesi","DOC",[]],["Gravina","DOC",[]],["Greco di Bianco","DOC",[]],["Greco di Tufo","DOCG",[]],["Grignolino d'Asti","DOC",[]],["Grignolino del Monferrato Casalese","DOC",[]],["Grottino di Roccanova","DOC",[]],["Gutturnio","DOC",[]],["I Terreni di Sanseverino","DOC",[]],["Irpinia","DOC",[]],["Ischia","DOC",[]],["Lacrima di Morro","DOC",["Lacrima di Morro d'Alba"]],["Lago di Caldaro","DOC",["Caldaro Kalterersee Kalterer"]],["Lago di Corbara","DOC",[]],["Lambrusco di Sorbara","DOC",[]],["Lambrusco Grasparossa di Castelvetro","DOC",[]],["Lambrusco Mantovano","DOC",[]],["Lambrusco Salamino di Santa Croce","DOC",[]],["Lamezia","DOC",[]],["Langhe","DOC",[]],["Lessini Durello","DOC",["Durello Lessini"]],["Lessona","DOC",[]],["Leverano","DOC",[]],["Lison","DOCG",[]],["Lison-Pramaggiore","DOC",[]],["Lizzano","DOC",[]],["Loazzolo","DOC",[]],["Locorotondo","DOC",[]],["Lugana","DOC",[]],["Malvasia delle Lipari","DOC",[]],["Malvasia di Bosa","DOC",[]],["Malvasia di Casorzo d'Asti","DOC",["Casorzo Malvasia di Casorzo"]],["Malvasia di Castelnuovo Don Bosco","DOC",[]],["Mamertino di Milazzo","DOC",["Mamertino"]],["Mandrolisai","DOC",[]],["Maremma toscana","DOC",[]],["Marino","DOC",[]],["Marsala","DOC",[]],["Martina","DOC",["Martina Franca"]],["Matera","DOC",[]],["Matino","DOC",[]],["Melissa","DOC",[]],["Menfi","DOC",[]],["Merlara","DOC",[]],["Modena","DOC",["di Modena"]],["Molise","DOC",["del Molise"]],["Monferrato","DOC",[]],["Monica di Sardegna","DOC",[]],["Monreale","DOC",[]],["Montecarlo","DOC",[]],["Montecompatri Colonna","DOC",[]],["Montecucco","DOC",[]],["Montecucco Sangiovese","DOCG",[]],["Montefalco","DOC",[]],["Montefalco Sagrantino","DOCG",[]],["Montello rosso","DOCG",["Montello"]],["Montepulciano d'Abruzzo","DOC",[]],["Colline Teramane Montepulciano d'Abruzzo","DOCG",[]],["Monteregio di Massa Marittima","DOC",[]],["Montescudaio","DOC",[]],["Monti Lessini","DOC",[]],["Morellino di Scansano","DOCG",[]],["Moscadello di Montalcino","DOC",[]],["Moscato di Sardegna","DOC",[]],["Moscato di Sorso-Sennori","DOC",["Moscato di Sorso Moscato di Sennori"]],["Moscato di Trani","DOC",[]],["Nardò","DOC",[]],["Nasco di Cagliari","DOC",[]],["Nebbiolo d'Alba","DOC",[]],["Negroamaro di Terra d'Otranto","DOC",[]],["Nettuno","DOC",[]],["Nizza","DOCG",[]],["Noto","DOC",[]],["Nuragus di Cagliari","DOC",[]],["Offida","DOCG",[]],["Oltrepò Pavese","DOC",[]],["Oltrepò Pavese metodo classico","DOCG",[]],["Oltrepò Pavese Pinot grigio","DOC",[]],["Orcia","DOC",[]],["Orta Nova","DOC",[]],["Ortona","DOC",[]],["Ortrugo dei Colli Piacentini","DOC",["Ortrugo - Colli Piacentini"]],["Orvieto","DOC",[]],["Ostuni","DOC",[]],["Pantelleria","DOC",[]],["Parrina","DOC",[]],["Penisola Sorrentina","DOC",[]],["Pentro di Isernia","DOC",["Pentro"]],["Pergola","DOC",[]],["Piave","DOC",[]],["Piave Malanotte","DOCG",["Malanotte del Piave"]],["Piemonte","DOC",[]],["Pinerolese","DOC",[]],["Pinot nero dell'Oltrepò Pavese","DOC",[]],["Pomino","DOC",[]],["Pornassio","DOC",["Ormeasco di Pornassio"]],["Primitivo di Manduria","DOC",[]],["Primitivo di Manduria Dolce Naturale","DOCG",[]],["Prosecco","DOC",[]],["Ramandolo","DOCG",[]],["Recioto della Valpolicella","DOCG",[]],["Recioto di Gambellara","DOCG",[]],["Recioto di Soave","DOCG",[]],["Reggiano","DOC",[]],["Reno","DOC",[]],["Riesi","DOC",[]],["Rimini","DOC",[]],["Riviera del Brenta","DOC",[]],["Riviera del Garda Classico","DOC",[]],["Riviera Ligure di Ponente","DOC",[]],["Roero","DOCG",[]],["Roma","DOC",[]],["Romagna","DOC",[]],["Romagna Albana","DOCG",[]],["Rosazzo","DOCG",[]],["Rossese di Dolceacqua Dolceaqua","DOC",[]],["Rosso Cònero","DOC",[]],["Rosso di Cerignola","DOC",[]],["Rosso di Montalcino","DOC",[]],["Rosso di Montepulciano","DOC",[]],["Rosso Orvietano","DOC",["Orvietano Rosso"]],["Rosso Piceno","DOC",["Piceno"]],["Rubino di Cantavenna","DOC",[]],["Ruchè di Castagnole Monferrato","DOCG",[]],["S. Anna di Isola Capo Rizzuto","DOC",[]],["Salaparuta","DOC",[]],["Salice Salentino","DOC",[]],["Sambuca di Sicilia","DOC",[]],["San Colombano al Lambro","DOC",["San Colombano"]],["San Gimignano","DOC",[]],["San Ginesio","DOC",[]],["San Martino della Battaglia","DOC",[]],["San Severo","DOC",[]],["San Torpè","DOC",[]],["Sangue di Giuda dell'Oltrepò Pavese","DOC",["Sangue di Giuda"]],["Sannio","DOC",[]],["Santa Margherita di Belice","DOC",[]],["Sant'Antimo","DOC",[]],["Sardegna Semidano","DOC",[]],["Savuto","DOC",[]],["Scanzo","DOCG",["Moscato di Scanzo"]],["Scavigna","DOC",[]],["Sciacca","DOC",[]],["Serrapetrona","DOC",[]],["Sforzato di Valtellina","DOCG",["Sfursat di Valtellina"]],["Sicilia","DOC",[]],["Siracusa","DOC",[]],["Sizzano","DOC",[]],["Soave","DOC",[]],["Soave Superiore","DOCG",[]],["Sovana","DOC",[]],["Spoleto","DOC",[]],["Squinzano","DOC",[]],["Strevi","DOC",[]],["Suvereto","DOCG",[]],["Tarquinia","DOC",[]],["Taurasi","DOCG",[]],["Tavoliere delle Puglie","DOC",["Tavoliere"]],["Teroldego Rotaliano","DOC",[]],["Terra d'Otranto","DOC",[]],["Terracina","DOC",["Moscato di Terracina"]],["Terratico di Bibbona","DOC",[]],["Terre Alfieri","DOCG",[]],["Terre del Colleoni","DOC",["Colleoni"]],["Terre dell'Alta Val d'Agri","DOC",[]],["Terre di Casole","DOC",[]],["Terre di Cosenza","DOC",[]],["Terre di Offida","DOC",[]],["Terre di Pisa","DOC",[]],["Terre Tollesi Tullum","DOCG",[]],["Tintilia del Molise","DOC",[]],["Todi","DOC",[]],["Torgiano","DOC",[]],["Torgiano Rosso Riserva","DOCG",[]],["Trebbiano d'Abruzzo","DOC",[]],["Trentino","DOC",[]],["Trento","DOC",[]],["Val d'Arbia","DOC",[]],["Val d'Arno di Sopra","DOC",["Valdarno di Sopra"]],["Val di Cornia","DOC",[]],["Val di Cornia Rosso","DOCG",["Rosso della Val di Cornia"]],["Val Polcèvera","DOC",[]],["Valcalepio","DOC",[]],["Valdadige Etschtaler","DOC",[]],["Valdadige Terradeiforti","DOC",["Terradeiforti"]],["Valdichiana toscana","DOC",[]],["Valdinievole","DOC",[]],["Valle d'Aosta","DOC",["Vallée d'Aoste"]],["Valli Ossolane","DOC",[]],["Valpolicella","DOC",[]],["Valpolicella Ripasso","DOC",[]],["Valsusa","DOC",[]],["Valtellina rosso","DOC",["Rosso di Valtellina"]],["Valtellina Superiore","DOCG",[]],["Velletri","DOC",[]],["Venezia","DOC",[]],["Verdicchio dei Castelli di Jesi","DOC",[]],["Verdicchio di Matelica","DOC",[]],["Verdicchio di Matelica Riserva","DOCG",[]],["Verduno Pelaverga","DOC",["Verduno"]],["Vermentino di Gallura","DOCG",[]],["Vermentino di Sardegna","DOC",[]],["Vernaccia di Oristano","DOC",[]],["Vernaccia di San Gimignano","DOCG",[]],["Vernaccia di Serrapetrona","DOCG",[]],["Vesuvio","DOC",[]],["Vicenza","DOC",[]],["Vignanello","DOC",[]],["Vigneti della Serenissima","DOC",["Serenissima"]],["Villamagna","DOC",[]],["Vin Santo del Chianti","DOC",[]],["Vin Santo del Chianti Classico","DOC",[]],["Vin Santo di Carmignano","DOC",[]],["Vin Santo di Montepulciano","DOC",[]],["Vino Nobile di Montepulciano","DOCG",[]],["Vittoria","DOC",[]],["Zagarolo","DOC",[]]];
 const DENOM_IGP=[["Allerona","IGT",[]],["Alpi Retiche","IGT",[]],["Alta Valle della Greve","IGT",[]],["Alto Livenza","IGT",[]],["Alto Mincio","IGT",[]],["Anagni","IGT",[]],["Arghillà","IGT",[]],["Avola","IGT",[]],["Barbagia","IGT",[]],["Basilicata","IGT",[]],["Benaco Bresciano","IGT",[]],["Benevento Beneventano","IGT",[]],["Bergamasca","IGT",[]],["Bettona","IGT",[]],["Calabria","IGT",[]],["Camarro","IGT",[]],["Campania","IGT",[]],["Cannara","IGT",[]],["Castelfranco Emilia","IGT",[]],["Catalanesca del Monte Somma","IGT",[]],["Civitella d'Agliano","IGT",[]],["Colli Cimini","IGT",[]],["Colli del Limbara","IGT",[]],["Colli della Toscana centrale","IGT",[]],["Colli di Salerno","IGT",[]],["Colli Trevigiani","IGT",[]],["Collina del Milanese","IGT",[]],["Colline del Genovesato","IGT",[]],["Colline Savonesi","IGT",[]],["Conselvano","IGT",[]],["Costa Etrusco Romana","IGT",[]],["Costa Toscana","IGT",[]],["Costa Viola","IGT",[]],["Daunia","IGT",[]],["Dugenta","IGT",[]],["Emilia","IGT",["dell'Emilia"]],["Epomeo","IGT",[]],["Fontanarossa di Cerda","IGT",[]],["Forlì","IGT",[]],["Fortana del Taro","IGT",[]],["Frusinate","IGT",["del Frusinate"]],["Isola dei Nuraghi","IGT",[]],["Lazio","IGT",[]],["Liguria di Levante","IGT",[]],["Lipuda","IGT",[]],["Locride","IGT",[]],["Marca Trevigiana","IGT",[]],["Marche","IGT",[]],["Marmilla","IGT",[]],["Mitterberg","IGT",[]],["Montecastelli","IGT",[]],["Montenetto di Brescia","IGT",[]],["Murgia","IGT",[]],["Narni","IGT",[]],["Nurra","IGT",[]],["Ogliastra","IGT",[]],["Osco Terre degli Osci","IGT",[]],["Paestum","IGT",[]],["Palizzi","IGT",[]],["Parteolla","IGT",[]],["Pellaro","IGT",[]],["Planargia","IGT",[]],["Pompeiano","IGT",[]],["Provincia di Mantova","IGT",[]],["Provincia di Nuoro","IGT",[]],["Provincia di Pavia","IGT",[]],["Puglia","IGT",[]],["Quistello","IGT",[]],["Ravenna","IGT",[]],["Roccamonfina","IGT",[]],["Romangia","IGT",[]],["Ronchi di Brescia","IGT",[]],["Ronchi Varesini","IGT",[]],["Rotae","IGT",[]],["Rubicone","IGT",[]],["Sabbioneta","IGT",[]],["Salento","IGT",[]],["Salina","IGT",[]],["Scilla","IGT",[]],["Sebino","IGT",[]],["Sibiola","IGT",[]],["Sillaro","IGT",["Bianco del Sillaro"]],["Spello","IGT",[]],["Tarantino","IGT",[]],["Terrazze dell'Imperiese","IGT",[]],["Terre Abruzzesi o","IGT",["Terre d'Abruzzo"]],["Terre Aquilane","IGT",["Terre de L'Aquila"]],["Terre del Volturno","IGT",[]],["Terre di Veleja","IGT",[]],["Terre Lariane","IGT",[]],["Terre Siciliane","IGT",[]],["Tharros","IGT",[]],["Toscano Toscana","IGT",[]],["Trevenezie Tri Benečije","IGT",[]],["Trexenta","IGT",[]],["Umbria","IGT",[]],["Val di Magra","IGT",[]],["Val di Neto","IGT",[]],["Val Tidone","IGT",[]],["Valcamonica","IGT",[]],["Valdamato","IGT",[]],["Vallagarina","IGT",[]],["Valle Belice","IGT",[]],["Valle del Tirso","IGT",[]],["Valle d'Itria","IGT",[]],["Valli di Porto Pino","IGT",[]],["Veneto","IGT",[]],["Veneto Orientale","IGT",[]],["Venezia Giulia","IGT",[]],["Verona Provincia","IGT",["di Verona Veronese"]],["Vigneti delle Dolomiti Weinberg Dolomiten","IGT",[]]];
+
+/* regione -> disciplinari ufficiali (MASAF 2026, incl. denominazioni multi-regione) */
+const DISC_PER_REGION={
+"ABRUZZO": [
+"Abruzzo",
+"Casauria",
+"Cerasuolo d'Abruzzo",
+"Colline Teramane Montepulciano d'Abruzzo",
+"Controguerra",
+"Montepulciano d'Abruzzo",
+"Ortona",
+"Terre Abruzzesi o Terre d'Abruzzo",
+"Terre Aquilane Terre de L'Aquila",
+"Terre Tollesi Tullum",
+"Trebbiano d'Abruzzo",
+"Villamagna"
+],
+"CAMPANIA": [
+"Aglianico del Taburno",
+"Aversa",
+"Benevento Beneventano",
+"Campania",
+"Campi Flegrei",
+"Capri",
+"Casavecchia di Pontelatone",
+"Castel San Lorenzo",
+"Catalanesca del Monte Somma",
+"Cilento",
+"Colli di Salerno",
+"Costa d'Amalfi",
+"Dugenta",
+"Epomeo",
+"Falanghina del Sannio",
+"Falerno del Massico",
+"Fiano di Avellino",
+"Galluccio",
+"Greco di Tufo",
+"Irpinia",
+"Ischia",
+"Paestum",
+"Penisola Sorrentina",
+"Pompeiano",
+"Roccamonfina",
+"Sannio",
+"Taurasi",
+"Terre del Volturno",
+"Vesuvio"
+],
+"BASILICATA": [
+"Aglianico del Vulture",
+"Aglianico del Vulture Superiore",
+"Basilicata",
+"Grottino di Roccanova",
+"Matera",
+"Terre dell'Alta Val d'Agri"
+],
+"PIEMONTE": [
+"Alba",
+"Albugnano",
+"Alta Langa",
+"Asti",
+"Barbaresco",
+"Barbera d'Alba",
+"Barbera d'Asti",
+"Barbera del Monferrato",
+"Barbera del Monferrato Superiore",
+"Barolo",
+"Boca",
+"Brachetto d'Acqui Acqui",
+"Bramaterra",
+"Calosso",
+"Canavese",
+"Canelli",
+"Carema",
+"Cisterna d'Asti",
+"Colli Tortonesi",
+"Collina Torinese",
+"Colline Novaresi",
+"Colline Saluzzesi",
+"Cortese dell'Alto Monferrato",
+"Coste della Sesia",
+"Dogliani",
+"Dolcetto d'Acqui",
+"Dolcetto d'Alba",
+"Dolcetto d'Asti",
+"Dolcetto di Diano d'Alba",
+"Dolcetto di Ovada",
+"Dolcetto di Ovada Superiore Ovada",
+"Erbaluce di Caluso Caluso",
+"Fara",
+"Freisa d'Asti",
+"Freisa di Chieri",
+"Gabiano",
+"Gattinara",
+"Gavi Cortese di Gavi",
+"Ghemme",
+"Grignolino d'Asti",
+"Grignolino del Monferrato Casalese",
+"Langhe",
+"Lessona",
+"Loazzolo",
+"Malvasia di Casorzo d'Asti Casorzo Malvasia di Casorzo",
+"Malvasia di Castelnuovo Don Bosco",
+"Monferrato",
+"Nebbiolo d'Alba",
+"Nizza",
+"Piemonte",
+"Pinerolese",
+"Roero",
+"Rubino di Cantavenna",
+"Ruchè di Castagnole Monferrato",
+"Sizzano",
+"Strevi",
+"Terre Alfieri",
+"Valli Ossolane",
+"Valsusa",
+"Verduno Pelaverga Verduno"
+],
+"SICILIA": [
+"Alcamo",
+"Avola",
+"Camarro",
+"Cerasuolo di Vittoria",
+"Contea di Sclafani Valledolmo-Contea di Sclafani",
+"Contessa Entellina",
+"Delia Nivolelli",
+"Eloro",
+"Erice",
+"Etna",
+"Faro",
+"Fontanarossa di Cerda",
+"Malvasia delle Lipari",
+"Mamertino di Milazzo Mamertino",
+"Marsala",
+"Menfi",
+"Monreale",
+"Noto",
+"Pantelleria",
+"Riesi",
+"Salaparuta",
+"Salina",
+"Sambuca di Sicilia",
+"Santa Margherita di Belice",
+"Sciacca",
+"Sicilia",
+"Siracusa",
+"Terre Siciliane",
+"Valle Belice",
+"Vittoria"
+],
+"LAZIO": [
+"Aleatico di Gradoli",
+"Anagni",
+"Aprilia",
+"Atina",
+"Bianco Capena",
+"Cannellino di Frascati",
+"Castelli Romani",
+"Cerveteri",
+"Cesanese del Piglio Piglio",
+"Cesanese di Affile Affile",
+"Cesanese di Olevano Romano Olevano Romano",
+"Circeo",
+"Civitella d'Agliano",
+"Colli Albani",
+"Colli Cimini",
+"Colli della Sabina",
+"Colli Etruschi Viterbesi Tuscia",
+"Colli Lanuvini",
+"Cori",
+"Costa Etrusco Romana",
+"Est! Est!! Est!! di Montefiascone",
+"Frascati",
+"Frascati Superiore",
+"Frusinate del Frusinate",
+"Genazzano",
+"Lazio",
+"Marino",
+"Montecompatri Colonna Montecompatri Colonna",
+"Nettuno",
+"Orvieto",
+"Roma",
+"Tarquinia",
+"Terracina Moscato di Terracina",
+"Velletri",
+"Vignanello",
+"Zagarolo"
+],
+"PUGLIA": [
+"Aleatico di Puglia",
+"Alezio",
+"Barletta",
+"Brindisi",
+"Cacc'e mmitte di Lucera",
+"Castel del Monte",
+"Castel del Monte Bombino Nero",
+"Castel del Monte Nero di Troia Riserva",
+"Castel del Monte Rosso Riserva",
+"Colline Joniche Tarantine",
+"Copertino",
+"Daunia",
+"Galatina",
+"Gioia del Colle",
+"Gravina",
+"Leverano",
+"Lizzano",
+"Locorotondo",
+"Martina Martina Franca",
+"Matino",
+"Moscato di Trani",
+"Murgia",
+"Nardò",
+"Negroamaro di Terra d'Otranto",
+"Orta Nova",
+"Ostuni",
+"Primitivo di Manduria",
+"Primitivo di Manduria Dolce Naturale",
+"Puglia",
+"Rosso di Cerignola",
+"Salento",
+"Salice Salentino",
+"San Severo",
+"Squinzano",
+"Tarantino",
+"Tavoliere delle Puglie Tavoliere",
+"Terra d'Otranto",
+"Valle d'Itria"
+],
+"SARDEGNA": [
+"Alghero",
+"Arborea",
+"Barbagia",
+"Cagliari",
+"Campidano di Terralba Terralba",
+"Cannonau di Sardegna",
+"Carignano del Sulcis",
+"Colli del Limbara",
+"Girò di Cagliari",
+"Isola dei Nuraghi",
+"Malvasia di Bosa",
+"Mandrolisai",
+"Marmilla",
+"Monica di Sardegna",
+"Moscato di Sardegna",
+"Moscato di Sorso-Sennori Moscato di Sorso Moscato di Sennori",
+"Nasco di Cagliari",
+"Nuragus di Cagliari",
+"Nurra",
+"Ogliastra",
+"Parteolla",
+"Planargia",
+"Provincia di Nuoro",
+"Romangia",
+"Sardegna Semidano",
+"Sibiola",
+"Tharros",
+"Trexenta",
+"Valle del Tirso",
+"Valli di Porto Pino",
+"Vermentino di Gallura",
+"Vermentino di Sardegna",
+"Vernaccia di Oristano"
+],
+"TRENTINO-ALTO ADIGE": [
+"Alto Adige dell'Alto Adige Südtirol Südtiroler",
+"Casteller",
+"delle Venezie Beneških okolišev",
+"Lago di Caldaro Caldaro Kalterersee Kalterer",
+"Mitterberg",
+"Teroldego Rotaliano",
+"Trentino",
+"Trento",
+"Trevenezie Tri Benečije",
+"Valdadige Etschtaler",
+"Valdadige Terradeiforti Terradeiforti",
+"Vallagarina",
+"Vigneti delle Dolomiti Weinberg Dolomiten"
+],
+"VENETO": [
+"Alto Livenza",
+"Amarone della Valpolicella",
+"Arcole",
+"Asolo Montello / Montello Asolo",
+"Asolo Prosecco / Asolo",
+"Bagnoli di Sopra Bagnoli",
+"Bagnoli Friularo Friularo di Bagnoli",
+"Bardolino",
+"Bardolino Superiore",
+"Breganze",
+"Colli Berici",
+"Colli di Conegliano",
+"Colli Euganei",
+"Colli Euganei Fior d'Arancio Fior d'Arancio Colli Euganei",
+"Colli Trevigiani",
+"Conegliano Valdobbiadene - Prosecco Conegliano - Prosecco Valdobbiadene - Prosecco",
+"Conselvano",
+"Corti Benedettine del Padovano",
+"Custoza",
+"delle Venezie Beneških okolišev",
+"Gambellara",
+"Garda",
+"Lessini Durello Durello Lessini",
+"Lison",
+"Lison-Pramaggiore",
+"Lugana",
+"Marca Trevigiana",
+"Merlara",
+"Montello rosso Montello",
+"Monti Lessini",
+"Piave",
+"Piave Malanotte Malanotte del Piave",
+"Prosecco",
+"Recioto della Valpolicella",
+"Recioto di Gambellara",
+"Recioto di Soave",
+"Riviera del Brenta",
+"San Martino della Battaglia",
+"Soave",
+"Soave Superiore",
+"Trevenezie Tri Benečije",
+"Valdadige Etschtaler",
+"Valdadige Terradeiforti Terradeiforti",
+"Vallagarina",
+"Valpolicella",
+"Valpolicella Ripasso",
+"Veneto",
+"Veneto Orientale",
+"Venezia",
+"Verona Provincia di Verona Veronese",
+"Vicenza",
+"Vigneti della Serenissima Serenissima",
+"Vigneti delle Dolomiti Weinberg Dolomiten"
+],
+"UMBRIA": [
+"Allerona",
+"Amelia",
+"Assisi",
+"Bettona",
+"Cannara",
+"Colli Altotiberini",
+"Colli del Trasimeno Trasimeno",
+"Colli Martani",
+"Colli Perugini",
+"Lago di Corbara",
+"Montefalco",
+"Montefalco Sagrantino",
+"Narni",
+"Orvieto",
+"Rosso Orvietano Orvietano Rosso",
+"Spello",
+"Spoleto",
+"Todi",
+"Torgiano",
+"Torgiano Rosso Riserva",
+"Umbria"
+],
+"TOSCANA": [
+"Alta Valle della Greve",
+"Ansonica Costa dell'Argentario",
+"Barco Reale di Carmignano",
+"Bianco dell'Empolese",
+"Bianco di Pitigliano",
+"Bolgheri",
+"Bolgheri Sassicaia",
+"Brunello di Montalcino",
+"Candia dei Colli Apuani",
+"Capalbio",
+"Carmignano",
+"Chianti",
+"Chianti Classico",
+"Colli dell'Etruria Centrale",
+"Colli della Toscana centrale",
+"Colli di Luni",
+"Colline Lucchesi",
+"Cortona",
+"Costa Toscana",
+"Elba",
+"Elba Aleatico Passito Aleatico Passito dell'Elba",
+"Grance Senesi",
+"Maremma toscana",
+"Montecarlo",
+"Montecastelli",
+"Montecucco",
+"Montecucco Sangiovese",
+"Monteregio di Massa Marittima",
+"Montescudaio",
+"Morellino di Scansano",
+"Moscadello di Montalcino",
+"Orcia",
+"Parrina",
+"Pomino",
+"Rosso di Montalcino",
+"Rosso di Montepulciano",
+"San Gimignano",
+"San Torpè",
+"Sant'Antimo",
+"Sovana",
+"Suvereto",
+"Terratico di Bibbona",
+"Terre di Casole",
+"Terre di Pisa",
+"Toscano Toscana",
+"Val d'Arbia",
+"Val d'Arno di Sopra Valdarno di Sopra",
+"Val di Cornia",
+"Val di Cornia Rosso Rosso della Val di Cornia",
+"Val di Magra",
+"Valdichiana toscana",
+"Valdinievole",
+"Vernaccia di San Gimignano",
+"Vin Santo del Chianti",
+"Vin Santo del Chianti Classico",
+"Vin Santo di Carmignano",
+"Vin Santo di Montepulciano",
+"Vino Nobile di Montepulciano"
+],
+"MARCHE": [
+"Bianchello del Metauro",
+"Castelli di Jesi Verdicchio Riserva",
+"Colli Maceratesi",
+"Colli Pesaresi",
+"Cònero",
+"Esino",
+"Falerio",
+"I Terreni di Sanseverino",
+"Lacrima di Morro Lacrima di Morro d'Alba",
+"Marche",
+"Offida",
+"Pergola",
+"Rosso Cònero",
+"Rosso Piceno Piceno",
+"San Ginesio",
+"Serrapetrona",
+"Terre di Offida",
+"Verdicchio dei Castelli di Jesi",
+"Verdicchio di Matelica",
+"Verdicchio di Matelica Riserva",
+"Vernaccia di Serrapetrona"
+],
+"MOLISE": [
+"Biferno",
+"Molise del Molise",
+"Osco Terre degli Osci",
+"Pentro di Isernia Pentro",
+"Rotae",
+"Tintilia del Molise"
+],
+"CALABRIA": [
+"Arghillà",
+"Bivongi",
+"Calabria",
+"Cirò",
+"Cirò Classico",
+"Costa Viola",
+"Greco di Bianco",
+"Lamezia",
+"Lipuda",
+"Locride",
+"Melissa",
+"Palizzi",
+"Pellaro",
+"S. Anna di Isola Capo Rizzuto",
+"Savuto",
+"Scavigna",
+"Scilla",
+"Terre di Cosenza",
+"Val di Neto",
+"Valdamato"
+],
+"LOMBARDIA": [
+"Alpi Retiche",
+"Alto Mincio",
+"Benaco Bresciano",
+"Bergamasca",
+"Bonarda dell'Oltrepò Pavese",
+"Botticino",
+"Buttafuoco dell'Oltrepò Pavese Buttafuoco",
+"Capriano del Colle",
+"Casteggio",
+"Cellatica",
+"Collina del Milanese",
+"Curtefranca",
+"Franciacorta",
+"Garda",
+"Garda Colli Mantovani",
+"Lambrusco Mantovano",
+"Lugana",
+"Montenetto di Brescia",
+"Oltrepò Pavese",
+"Oltrepò Pavese metodo classico",
+"Oltrepò Pavese Pinot grigio",
+"Pinot nero dell'Oltrepò Pavese",
+"Provincia di Mantova",
+"Provincia di Pavia",
+"Quistello",
+"Riviera del Garda Classico",
+"Ronchi di Brescia",
+"Ronchi Varesini",
+"Sabbioneta",
+"San Colombano al Lambro",
+"San Martino della Battaglia",
+"Sangue di Giuda dell'Oltrepò Pavese Sangue di Giuda",
+"Scanzo Moscato di Scanzo",
+"Sebino",
+"Sforzato di Valtellina Sfursat di Valtellina",
+"Terre del Colleoni Colleoni",
+"Terre Lariane",
+"Valcalepio",
+"Valcamonica",
+"Valtellina rosso Rosso di Valtellina",
+"Valtellina Superiore"
+],
+"EMILIA-ROMAGNA": [
+"Bosco Eliceo",
+"Castelfranco Emilia",
+"Colli Bolognesi",
+"Colli Bolognesi Pignoletto",
+"Colli d'Imola",
+"Colli di Faenza",
+"Colli di Parma",
+"Colli di Scandiano e di Canossa",
+"Colli Piacentini",
+"Colli Romagna centrale",
+"Emilia dell'Emilia",
+"Emilia-Romagna",
+"Forlì",
+"Fortana del Taro",
+"Gutturnio",
+"Lambrusco di Sorbara",
+"Lambrusco Grasparossa di Castelvetro",
+"Lambrusco Salamino di Santa Croce",
+"Modena di Modena",
+"Ortrugo dei Colli Piacentini",
+"Ravenna",
+"Reggiano",
+"Reno",
+"Rimini",
+"Romagna",
+"Romagna Albana",
+"Rubicone",
+"Sillaro Bianco del Sillaro",
+"Terre di Veleja",
+"Val Tidone"
+],
+"FRIULI VENEZIA GIULIA": [
+"Alto Livenza",
+"Carso Carso - Kras",
+"Colli Orientali del Friuli Picolit",
+"Collio Goriziano Collio",
+"delle Venezie Beneških okolišev",
+"Friuli / Friuli Venezia Giulia / Furlanija / Furlanija Julijska krajina",
+"Friuli Annia",
+"Friuli Aquileia",
+"Friuli Colli Orientali",
+"Friuli Grave",
+"Friuli Isonzo Isonzo del Friuli",
+"Friuli Latisana",
+"Lison",
+"Lison-Pramaggiore",
+"Prosecco",
+"Ramandolo",
+"Rosazzo",
+"Trevenezie Tri Benečije",
+"Venezia Giulia"
+],
+"LIGURIA": [
+"Cinque Terre Cinque Terre Sciacchetrà",
+"Colli di Luni",
+"Colline del Genovesato",
+"Colline di Levanto",
+"Colline Savonesi",
+"Golfo del Tigullio - Portofino Portofino",
+"Liguria di Levante",
+"Pornassio Ormeasco di Pornassio",
+"Riviera Ligure di Ponente",
+"Rossese di Dolceacqua Dolceaqua",
+"Terrazze dell'Imperiese",
+"Val Polcèvera"
+],
+"VALLE D'AOSTA": [
+"Valle d'Aosta Vallée d'Aoste"
+]
+};
 
 /* ---- autocompletamento denominazione: suggerito, mai imposto ---- */
 let denAttiva = -1;
@@ -1534,33 +2146,102 @@ function thumbScheda(s){
   return `<img src="${placeholderFoto()}">`;
 }
 
-/* ---- filtri dello storico ---- */
-let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:""};
+/* ---- filtri dello storico (blocco collassabile) ---- */
+let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:""};
+function cambiaRegioneFiltro(reg){
+  filtri.disciplinare = "";
+  const d = document.getElementById("fDisc");
+  if(!d) return;
+  if(!reg){
+    d.innerHTML = '<option value="">Disciplinare (scegli prima la regione)</option>';
+    d.disabled = true;
+  }else{
+    const lista = (DISC_PER_REGION[reg] || []);
+    d.innerHTML = '<option value="">Disciplinare: tutti (' + lista.length + ')</option>' +
+      lista.map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
+    d.disabled = false;
+  }
+  aggiornaLista();
+}
+function toggleFiltri(){
+  const bar = document.getElementById("filtriBarra");
+  bar.style.display = (bar.style.display === "none") ? "flex" : "none";
+  aggiornaToggleFiltri();
+}
+function aggiornaToggleFiltri(){
+  const btn = document.getElementById("filtriToggle");
+  if(!btn) return;
+  const attivi = Object.keys(filtri).filter(k => String(filtri[k]).trim() !== "").length;
+  const aperto = document.getElementById("filtriBarra").style.display !== "none";
+  btn.textContent = (attivi ? "● " : "") + "Filtri " + (aperto ? "▴" : "▾");
+  btn.style.color = attivi ? "#c0392b" : "#8a7a72";
+  btn.style.borderColor = attivi ? "#c0392b" : "#d8cfc7";
+}
 function assicuraBarraFiltri(){
   const lista = document.getElementById("listaSchede");
-  if(!lista || document.getElementById("filtriBarra")) return;
+  if(!lista || document.getElementById("filtriWrap")) return;
   if(!document.getElementById("stileFiltri")){
     const st = document.createElement("style");
     st.id = "stileFiltri";
-    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;max-width:165px;}";
+    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;max-width:165px;} #filtriBarra input{width:100%;box-sizing:border-box;}";
     document.head.appendChild(st);
   }
-  const barra = document.createElement("div");
-  barra.id = "filtriBarra";
-  barra.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;";
-  barra.innerHTML =
-    '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;aggiornaLista()">' +
+  const wrap = document.createElement("div");
+  wrap.id = "filtriWrap";
+  wrap.style.marginBottom = "12px";
+  wrap.innerHTML =
+    '<button type="button" id="filtriToggle" onclick="toggleFiltri()" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:6px 12px;font-size:13px;cursor:pointer;">Filtri ▾</button>' +
+    '<div id="filtriBarra" style="display:none;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;">' +
+    '<div style="position:relative;flex:1 1 190px;min-width:150px;">' +
+      '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;mostraSugFiltro();aggiornaLista()" onblur="setTimeout(function(){var b=document.getElementById(\'fSug\');if(b)b.style.display=\'none\';},150)">' +
+      '<div id="fSug" style="display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:60;overflow:hidden;"></div>' +
+    '</div>' +
+    '<select id="fCan" onchange="filtri.cantina=this.value;aggiornaLista()"></select>' +
     '<select id="fDeg" onchange="filtri.degustatore=this.value;aggiornaLista()"></select>' +
     '<select id="fTip" onchange="filtri.tipologia=this.value;aggiornaLista()"></select>' +
     '<select id="fAnn" onchange="filtri.annata=this.value;aggiornaLista()"></select>' +
     '<select id="fLuo" onchange="filtri.luogo=this.value;aggiornaLista()"></select>' +
-    '<select id="fVot" onchange="filtri.voto=this.value;aggiornaLista()"><option value="">Voto: tutti</option><option value="90">Voto ≥ 90</option><option value="85">Voto ≥ 85</option><option value="80">Voto ≥ 80</option><option value="70">Voto ≥ 70</option></select>' +
-    '<button type="button" onclick="azzeraFiltri()" title="Azzera filtri" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;">✕</button>';
-  lista.parentNode.insertBefore(barra, lista);
+    '<select id="fReg" onchange="cambiaRegioneFiltro(this.value)"><option value="">Regione: tutte</option>' +
+    Object.keys(DISC_PER_REGION).sort((a, b) => a.localeCompare(b, "it")).map(r => '<option value="' + r + '">' + r + '</option>').join("") + '</select>' +
+    '<select id="fDisc" onchange="filtri.disciplinare=this.value;aggiornaLista()" disabled><option value="">Disciplinare (scegli prima la regione)</option></select>' +
+    '<select id="fVot" onchange="filtri.voto=this.value;aggiornaLista()"><option value="">Voto: tutti</option><option value="90">Voto ≥ 90</option><option value="85">Voto ≥ 85</option><option value="80">Voto ≥ 80</option><option value="70">Voto ≥ 70</option><option value="nv">Senza voto</option></select>' +
+    '<button type="button" onclick="azzeraFiltri()" title="Azzera filtri" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;">✕</button>' +
+    '</div>';
+  lista.parentNode.insertBefore(wrap, lista);
+}
+function suggerimentiFiltro(q){
+  q = q.trim().toLowerCase();
+  if(q.length < 2) return [];
+  const out = [];
+  const scan = (list) => { for(const it of list){ if(out.length >= 6) return; const n = it[0]; if(n.toLowerCase().indexOf(q) >= 0 && out.indexOf(n) < 0) out.push(n); } };
+  scan(DENOM_DOP); scan(DENOM_IGP);
+  return out;
+}
+function mostraSugFiltro(){
+  const inp = document.getElementById("fTesto");
+  const box = document.getElementById("fSug");
+  if(!inp || !box) return;
+  const sug = suggerimentiFiltro(inp.value);
+  if(!sug.length){ box.style.display = "none"; box.innerHTML = ""; return; }
+  box.innerHTML = sug.map(s => '<div onmousedown="event.preventDefault();applicaSugFiltro(this.textContent)" style="padding:8px 10px;cursor:pointer;font-size:13px;border-top:1px solid #f0e8e2;background:#fff;color:#3a2b30;">' + s + '</div>').join("");
+  box.style.display = "";
+}
+function applicaSugFiltro(v){
+  const inp = document.getElementById("fTesto");
+  if(inp) inp.value = v;
+  filtri.testo = v;
+  const box = document.getElementById("fSug");
+  if(box) box.style.display = "none";
+  aggiornaLista();
 }
 function azzeraFiltri(){
-  filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:""};
-  ["fTesto","fDeg","fTip","fAnn","fLuo","fVot"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
+  filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:""};
+  ["fTesto","fCan","fDeg","fTip","fAnn","fLuo","fVot"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
+  const fr = document.getElementById("fReg");
+  if(fr) fr.value = "";
+  cambiaRegioneFiltro("");
+  const box = document.getElementById("fSug");
+  if(box) box.style.display = "none";
   aggiornaLista();
 }
 function valorDistinct(campo){
@@ -1572,7 +2253,7 @@ function valorDistinct(campo){
   return out.sort((x, y) => x.localeCompare(y, "it"));
 }
 function popolaFiltri(){
-  const map = {fDeg:["degustatore","Degustatore: tutti"], fTip:["tipologia","Tipologia: tutti"], fAnn:["annata","Annata: tutte"], fLuo:["luogo","Luogo: tutti"]};
+  const map = {fCan:["cantina","Cantina: tutte"], fDeg:["degustatore","Degustatore: tutti"], fTip:["tipologia","Tipologia: tutti"], fAnn:["annata","Annata: tutte"], fLuo:["luogo","Luogo: tutti"]};
   Object.keys(map).forEach(id => {
     const el = document.getElementById(id);
     if(!el) return;
@@ -1589,11 +2270,18 @@ function schedaFiltrata(s){
     const hay = ((s.denominazione || "") + " " + (s.cantina || "") + " " + (s.nomeFantasia || "")).toLowerCase();
     if(hay.indexOf(t) < 0) return false;
   }
+  if(filtri.cantina && (s.cantina || "").trim() !== filtri.cantina) return false;
+  if(filtri.disciplinare){
+    const den = String(s.denominazione || "").trim().toLowerCase();
+    if(den !== filtri.disciplinare.toLowerCase()) return false;
+  }
   if(filtri.degustatore && (s.degustatore || "").trim() !== filtri.degustatore) return false;
   if(filtri.tipologia && (s.tipologia || "").trim() !== filtri.tipologia) return false;
   if(filtri.annata && (s.annata || "").trim() !== filtri.annata) return false;
   if(filtri.luogo && (s.luogo || "").trim() !== filtri.luogo) return false;
-  if(filtri.voto){
+  if(filtri.voto === "nv"){
+    if(String(s.punteggio || "").trim() !== "") return false;
+  }else if(filtri.voto){
     const p = parseFloat(String(s.punteggio || "").replace(",", "."));
     if(isNaN(p) || p < parseFloat(filtri.voto)) return false;
   }
@@ -1603,6 +2291,7 @@ function schedaFiltrata(s){
 function aggiornaLista(){
   assicuraBarraFiltri();
   popolaFiltri();
+  aggiornaToggleFiltri();
   const tutte = load();
   const a = tutte.filter(schedaFiltrata);
   const badge = document.getElementById("countBadge");
