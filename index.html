@@ -87,7 +87,7 @@
   #tabStorico{flex:0 0 auto;}
   .tab{flex:1 1 auto;}
   /* pulsanti azione compatti nella riga della scheda: lasciano spazio al nome */
-  .saved-item > button{padding:5px 8px; font-size:14px; border-radius:8px; background:#f5efe8; border:1px solid #e5ddd5; flex:0 0 auto; line-height:1; cursor:pointer;}
+  .saved-item button{padding:5px 8px; font-size:14px; border-radius:8px; background:#f5efe8; border:1px solid #e5ddd5; flex:0 0 auto; line-height:1; cursor:pointer;}
   .saved-item .info small{color:var(--muted);}
   .saved-item .sub{color:#c4b8ae; font-size:11px; margin-top:2px;}
   .ver{
@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.4.1</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.4.2</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -242,7 +242,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.1</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.2</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2859,12 +2859,10 @@ async function syncTutto(){
           risultato.push(s);
           continue;
         }
-        // nessuna copia esistente: ricreala
-        try{
-          const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
-          s.sid = rec.id;
-        }catch(e){ console.warn("sync re-create", e); errori.push(e); }
-        risultato.push(s);
+        // nessuna copia esistente: la scheda era sul server (c'è il sid) ma ora manca →
+        // è stata ELIMINATA da un altro dispositivo: non ricrearla, eliminala anche qui.
+        // (le schede mai arrivate sul server non hanno sid e seguono il ramo "nuova scheda")
+        console.warn("sync: scheda", s.id, "eliminata altrove (sid", s.sid, "assente sul server): rimossa da questo dispositivo");
         continue;
       }
       visti.add(s.sid);
