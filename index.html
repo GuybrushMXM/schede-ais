@@ -83,6 +83,9 @@
   .saved-item img{width:54px; height:72px; object-fit:cover; border-radius:8px; flex:0 0 auto;}
   .saved-item .info{flex:1; min-width:0;}
   .saved-item .info b{display:block; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  /* il tab storico occupa solo il suo spazio: i tab scheda condividono il resto e il nome può allungarsi */
+  #tabStorico{flex:0 0 auto;}
+  .tab{flex:1 1 auto;}
   .saved-item .info small{color:var(--muted);}
   .saved-item .sub{color:#c4b8ae; font-size:11px; margin-top:2px;}
   .ver{
@@ -210,7 +213,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.3.9</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.4.0</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -237,7 +240,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.9</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.0</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -905,6 +908,28 @@ function attivaSuggestInput(inputId, campo){
 attivaSuggestInput("cantina", "cantina");
 attivaSuggestInput("nomeFantasia", "nomeFantasia");
 
+/* ---- foto a schermo intero: click per aprire, ✕ o sfondo per chiudere ---- */
+function mostraFotoFull(src){
+  let ov = document.getElementById("fotoOverlay");
+  if(!ov){
+    ov = document.createElement("div");
+    ov.id = "fotoOverlay";
+    ov.style.cssText = "display:none;position:fixed;inset:0;background:rgba(20,12,14,.93);z-index:300;align-items:center;justify-content:center;";
+    ov.innerHTML = '<button type="button" onclick="chiudiFotoFull()" title="Chiudi" style="position:absolute;top:14px;right:14px;border:none;background:rgba(255,255,255,.16);color:#fff;border-radius:10px;width:44px;height:44px;font-size:24px;cursor:pointer;line-height:1;z-index:2;">✕</button>' +
+      '<img id="fotoOverlayImg" alt="Foto ingrandita" style="max-width:94vw;max-height:92vh;object-fit:contain;border-radius:8px;">';
+    ov.addEventListener("click", e => { if(e.target === ov) chiudiFotoFull(); });
+    document.body.appendChild(ov);
+  }
+  document.getElementById("fotoOverlayImg").src = src;
+  ov.style.display = "flex";
+  document.body.style.overflow = "hidden";
+}
+function chiudiFotoFull(){
+  const ov = document.getElementById("fotoOverlay");
+  if(ov) ov.style.display = "none";
+  document.body.style.overflow = "";
+}
+
 function renderGalleria(){
   const box = document.getElementById("fotoGalleria");
   if(!box) return;
@@ -912,7 +937,7 @@ function renderGalleria(){
   box.style.display = "flex";
   box.innerHTML = fotoLista.map((f, i) =>
     `<div style="position:relative;flex:0 0 auto;">
-      <img src="${f}" alt="Foto ${i + 1}" style="height:150px;max-width:230px;width:auto;object-fit:contain;border-radius:10px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;margin:0 auto;">
+      <img src="${f}" alt="Foto ${i + 1}" onclick="mostraFotoFull(this.src)" title="Tocca per ingrandire" style="height:150px;max-width:230px;width:auto;object-fit:contain;border-radius:10px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;margin:0 auto;cursor:pointer;">
       <button type="button" onclick="rimuoviFotoIdx(${i})" title="Rimuovi questa foto" style="position:absolute;top:4px;right:4px;border:none;background:rgba(42,30,34,.78);color:#fff;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer;line-height:1;">✕</button>
     </div>`).join("");
 }
@@ -2128,10 +2153,10 @@ function placeholderFoto(){
 }
 function thumbScheda(s){
   const local = fotoArray(s.foto)[0];
-  if(local) return `<img src="${local}" style="object-fit:cover;">`;
+  if(local) return `<img src="${local}" onclick="event.stopPropagation();mostraFotoFull(this.src)" style="cursor:pointer;object-fit:cover;">`;
   if(s.fotoCache){
     const mem = fotoMemoria[String(s.id)];
-    if(mem) return `<img src="${mem}" style="object-fit:cover;">`;
+    if(mem) return `<img src="${mem}" onclick="event.stopPropagation();mostraFotoFull(this.src)" style="cursor:pointer;object-fit:cover;">`;
     if(s.sid && typeof online === "function" && online() && !fotoMemoria["c" + s.id]){
       fotoMemoria["c" + s.id] = true; // una sola richiesta per scheda per sessione
       ripristinaFotoScheda(s).then(f => {
@@ -2272,7 +2297,7 @@ function popolaFiltri(){
   if(fd){
     const attuale = fd.value;
     fd.innerHTML = '<option value="">Disciplinare: tutti</option>' +
-      valorDistinct("denominazione").map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
+      valorDistinct("denominazione").filter(v => DENOM_TO_REGIONS[v.trim().toLowerCase()]).map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
     fd.value = attuale;
   }
 }
@@ -2331,6 +2356,7 @@ function aggiornaLista(){
       </div>
       <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
       ${stampabile ? `<button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>` : ""}
+      ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
       <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
     </div>`;
   }).join("");
