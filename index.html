@@ -210,7 +210,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.3.8</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.3.9</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -237,7 +237,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.8</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.3.9</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2147,21 +2147,23 @@ function thumbScheda(s){
 }
 
 /* ---- filtri dello storico (blocco collassabile) ---- */
-let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:""};
-function cambiaRegioneFiltro(reg){
-  filtri.disciplinare = "";
-  const d = document.getElementById("fDisc");
-  if(!d) return;
-  if(!reg){
-    d.innerHTML = '<option value="">Disciplinare (scegli prima la regione)</option>';
-    d.disabled = true;
-  }else{
-    const lista = (DISC_PER_REGION[reg] || []);
-    d.innerHTML = '<option value="">Disciplinare: tutti (' + lista.length + ')</option>' +
-      lista.map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
-    d.disabled = false;
-  }
-  aggiornaLista();
+let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
+/* mappa inversa: denominazione ufficiale (minuscola) -> regioni, per il filtro regione */
+const DENOM_TO_REGIONS = {};
+Object.keys(DISC_PER_REGION).forEach(reg => {
+  DISC_PER_REGION[reg].forEach(den => {
+    const k = den.toLowerCase();
+    if(!DENOM_TO_REGIONS[k]) DENOM_TO_REGIONS[k] = [];
+    if(DENOM_TO_REGIONS[k].indexOf(reg) < 0) DENOM_TO_REGIONS[k].push(reg);
+  });
+});
+function regioniDelleSchede(){
+  const out = {};
+  load().forEach(s => {
+    const regs = DENOM_TO_REGIONS[String(s.denominazione || "").trim().toLowerCase()] || [];
+    regs.forEach(r => { out[r] = true; });
+  });
+  return Object.keys(out).sort((a, b) => a.localeCompare(b, "it"));
 }
 function toggleFiltri(){
   const bar = document.getElementById("filtriBarra");
@@ -2201,9 +2203,8 @@ function assicuraBarraFiltri(){
     '<select id="fTip" onchange="filtri.tipologia=this.value;aggiornaLista()"></select>' +
     '<select id="fAnn" onchange="filtri.annata=this.value;aggiornaLista()"></select>' +
     '<select id="fLuo" onchange="filtri.luogo=this.value;aggiornaLista()"></select>' +
-    '<select id="fReg" onchange="cambiaRegioneFiltro(this.value)"><option value="">Regione: tutte</option>' +
-    Object.keys(DISC_PER_REGION).sort((a, b) => a.localeCompare(b, "it")).map(r => '<option value="' + r + '">' + r + '</option>').join("") + '</select>' +
-    '<select id="fDisc" onchange="filtri.disciplinare=this.value;aggiornaLista()" disabled><option value="">Disciplinare (scegli prima la regione)</option></select>' +
+    '<select id="fReg" onchange="filtri.regione=this.value;aggiornaLista()"></select>' +
+    '<select id="fDisc" onchange="filtri.disciplinare=this.value;aggiornaLista()"></select>' +
     '<select id="fVot" onchange="filtri.voto=this.value;aggiornaLista()"><option value="">Voto: tutti</option><option value="90">Voto ≥ 90</option><option value="85">Voto ≥ 85</option><option value="80">Voto ≥ 80</option><option value="70">Voto ≥ 70</option><option value="nv">Senza voto</option></select>' +
     '<button type="button" onclick="azzeraFiltri()" title="Azzera filtri" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;">✕</button>' +
     '</div>';
@@ -2235,11 +2236,8 @@ function applicaSugFiltro(v){
   aggiornaLista();
 }
 function azzeraFiltri(){
-  filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:""};
-  ["fTesto","fCan","fDeg","fTip","fAnn","fLuo","fVot"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
-  const fr = document.getElementById("fReg");
-  if(fr) fr.value = "";
-  cambiaRegioneFiltro("");
+  filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
+  ["fTesto","fCan","fDeg","fTip","fAnn","fLuo","fVot","fReg","fDisc"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
   const box = document.getElementById("fSug");
   if(box) box.style.display = "none";
   aggiornaLista();
@@ -2263,18 +2261,36 @@ function popolaFiltri(){
       valorDistinct(campo).map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
     el.value = attuale;
   });
+  const fr = document.getElementById("fReg");
+  if(fr){
+    const attuale = fr.value;
+    fr.innerHTML = '<option value="">Regione: tutte</option>' +
+      regioniDelleSchede().map(v => '<option value="' + v + '">' + v + '</option>').join("");
+    fr.value = attuale;
+  }
+  const fd = document.getElementById("fDisc");
+  if(fd){
+    const attuale = fd.value;
+    fd.innerHTML = '<option value="">Disciplinare: tutti</option>' +
+      valorDistinct("denominazione").map(v => '<option value="' + v.replace(/"/g, "&quot;") + '">' + v + '</option>').join("");
+    fd.value = attuale;
+  }
 }
 function schedaFiltrata(s){
-  const t = filtri.testo.trim().toLowerCase();
-  if(t){
+  const parole = filtri.testo.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(parole.length){
     const hay = ((s.denominazione || "") + " " + (s.cantina || "") + " " + (s.nomeFantasia || "")).toLowerCase();
-    if(hay.indexOf(t) < 0) return false;
+    for(const p of parole){ if(hay.indexOf(p) < 0) return false; }
   }
-  if(filtri.cantina && (s.cantina || "").trim() !== filtri.cantina) return false;
+  if(filtri.regione){
+    const regs = DENOM_TO_REGIONS[String(s.denominazione || "").trim().toLowerCase()] || [];
+    if(regs.indexOf(filtri.regione) < 0) return false;
+  }
   if(filtri.disciplinare){
     const den = String(s.denominazione || "").trim().toLowerCase();
     if(den !== filtri.disciplinare.toLowerCase()) return false;
   }
+  if(filtri.cantina && (s.cantina || "").trim() !== filtri.cantina) return false;
   if(filtri.degustatore && (s.degustatore || "").trim() !== filtri.degustatore) return false;
   if(filtri.tipologia && (s.tipologia || "").trim() !== filtri.tipologia) return false;
   if(filtri.annata && (s.annata || "").trim() !== filtri.annata) return false;
@@ -2292,7 +2308,7 @@ function aggiornaLista(){
   assicuraBarraFiltri();
   popolaFiltri();
   aggiornaToggleFiltri();
-  const tutte = load();
+  const tutte = load().slice().sort((x, y) => ((y.data || "") + " " + (y.ora || "")).localeCompare((x.data || "") + " " + (x.ora || "")));
   const a = tutte.filter(schedaFiltrata);
   const badge = document.getElementById("countBadge");
   badge.style.display = a.length ? "inline-block" : "none";
