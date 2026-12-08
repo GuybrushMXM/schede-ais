@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.4.4</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.4.5</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -242,7 +242,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.4</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2360,14 +2360,20 @@ function aggiornaLista(){
     <div class="saved-item">
       ${thumbScheda(s)}
       <div class="info">
-        <b>${[s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(" — ") || "Senza nome"}</b>
-        <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
-        <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}</div>
+        <b>${[s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ") || "Senza nome"}</b>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:3px;">
+          <div style="flex:1;min-width:0;">
+            <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
+            <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}</div>
+          </div>
+          <span style="display:flex;align-items:center;gap:5px;flex:none;">
+            <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
+            ${stampabile ? `<button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>` : ""}
+            <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
+            ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
+          </span>
+        </div>
       </div>
-      <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
-      ${stampabile ? `<button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>` : ""}
-      <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
-      ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
     </div>`;
   }).join("");
 }
