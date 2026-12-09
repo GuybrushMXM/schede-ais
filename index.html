@@ -23,11 +23,11 @@
   }
   header{
     background:linear-gradient(135deg, var(--wine), var(--wine-dark));
-    color:#fff; padding:calc(env(safe-area-inset-top) + 18px) 18px 16px;
+    color:#fff; padding:calc(env(safe-area-inset-top) + 8px) 14px 10px;
     position:sticky; top:0; z-index:10; box-shadow:0 2px 10px rgba(0,0,0,.25);
   }
   header{display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:4px 10px;}
-  header h1{margin:0; font-size:20px; letter-spacing:.5px;}
+  header h1{margin:0; font-size:18px; letter-spacing:.5px; white-space:nowrap;}
   header p{margin:2px 0 0; font-size:12px; opacity:.8;}
   .tabs{display:flex; gap:8px; padding:12px 14px 0;}
   .tab{
@@ -87,7 +87,7 @@
   .saved-item .info b{display:block; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   /* il tab storico occupa solo il suo spazio: i tab scheda condividono il resto e il nome può allungarsi */
   #tabStorico{flex:0 0 auto;}
-  .tab{flex:1 1 auto;}
+  .tab{flex:1 1 0;}
   /* pulsanti azione compatti nella riga della scheda: lasciano spazio al nome */
   .saved-item button{padding:5px 8px; font-size:14px; border-radius:8px; background:#f5efe8; border:1px solid #e5ddd5; flex:0 0 auto; line-height:1; cursor:pointer;}
   .saved-item .info small{color:var(--muted);}
@@ -217,28 +217,34 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.15</span></h1>
-  <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
-    <div style="position:relative;">
-      <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
-        👤 <span id="userName"></span> ▾
-      </button>
-      <div id="userMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);min-width:250px;z-index:60;text-align:left;padding:10px;">
-        <div id="userMail" style="font-size:12px;color:var(--muted);padding:2px 4px 8px;border-bottom:1px solid #eee;overflow-wrap:anywhere;"></div>
-        <div id="menuScadenza" style="font-size:10px;color:#c9b8b0;padding:6px 4px 0;"></div>
-        <div id="menuVerify" style="display:none;border-bottom:1px solid #eee;margin-bottom:8px;">
-          <div style="font-size:11px;color:#c98444;padding:6px 4px;">conferma la tua email per attivare la sincronizzazione</div>
-          <button onclick="mailVerify()" style="width:100%;border:1px solid #e8b07a;background:transparent;color:#c98444;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">✉️ Reinvia email di verifica</button>
-          <div id="verifyMsg" style="font-size:11px;color:var(--muted);padding:0 4px 8px;"></div>
-        </div>
-        <button onclick="syncTutto();chiudiUserMenu()" title="Sincronizza ora" style="width:100%;border:1px solid var(--wine);background:transparent;color:var(--wine);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">☁️ Sincronizza</button>
-        <button onclick="cambiaPassword();chiudiUserMenu()" title="Imposta o cambia la password di accesso" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#3a2b30;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">🔑 Modifica password</button>
-        <button onclick="logout()" title="Esci" style="width:100%;border:none;background:var(--wine);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">Esci</button>
-        <button onclick="eliminaAccount()" title="Elimina il tuo account e tutti i tuoi dati" style="width:100%;border:1px solid #e8a0a8;background:transparent;color:#e8a0a8;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;">Elimina account</button>
-        <button id="btnDiag" onclick="esportaDiagnostica();chiudiUserMenu()" title="Scarica un file di diagnostica da inviare per il supporto" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-top:6px;">🩺 Esporta diagnostica</button>
-      </div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+    <div style="min-width:0;">
+      <h1>🍷 Schede AIS</h1>
+      <span class="ver" style="margin-left:0;vertical-align:top;">1.5.16</span>
     </div>
-    <small id="syncStatus" style="flex-basis:100%;text-align:right;font-size:10px;line-height:1.3;"></small>
+    <div id="userChip" style="display:none;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;">
+      <div style="position:relative;">
+        <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          <img id="userAvatar" alt="" style="display:none;width:20px;height:20px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.45);">
+          <span id="userFallback">👤</span> <span id="userName"></span> ▾
+        </button>
+        <div id="userMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);min-width:250px;z-index:60;text-align:left;padding:10px;">
+          <div id="userMail" style="font-size:12px;color:var(--muted);padding:2px 4px 8px;border-bottom:1px solid #eee;overflow-wrap:anywhere;"></div>
+          <div id="menuScadenza" style="font-size:10px;color:#c9b8b0;padding:6px 4px 0;"></div>
+          <div id="menuVerify" style="display:none;border-bottom:1px solid #eee;margin-bottom:8px;">
+            <div style="font-size:11px;color:#c98444;padding:6px 4px;">conferma la tua email per attivare la sincronizzazione</div>
+            <button onclick="mailVerify()" style="width:100%;border:1px solid #e8b07a;background:transparent;color:#c98444;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">✉️ Reinvia email di verifica</button>
+            <div id="verifyMsg" style="font-size:11px;color:var(--muted);padding:0 4px 8px;"></div>
+          </div>
+          <button onclick="syncTutto();chiudiUserMenu()" title="Sincronizza ora" style="width:100%;border:1px solid var(--wine);background:transparent;color:var(--wine);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">☁️ Sincronizza</button>
+          <button onclick="cambiaPassword();chiudiUserMenu()" title="Imposta o cambia la password di accesso" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#3a2b30;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">🔑 Modifica password</button>
+          <button onclick="logout()" title="Esci" style="width:100%;border:none;background:var(--wine);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">Esci</button>
+          <button onclick="eliminaAccount()" title="Elimina il tuo account e tutti i tuoi dati" style="width:100%;border:1px solid #e8a0a8;background:transparent;color:#e8a0a8;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;">Elimina account</button>
+          <button id="btnDiag" onclick="esportaDiagnostica();chiudiUserMenu()" title="Scarica un file di diagnostica da inviare per il supporto" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-top:6px;">🩺 Esporta diagnostica</button>
+        </div>
+      </div>
+      <small id="syncStatus" style="font-size:10px;line-height:1.3;text-align:right;"></small>
+    </div>
   </div>
 </header>
 
@@ -3350,6 +3356,13 @@ function dopoLogin(){
   const nome = m.name || m.email || "Utente";
   document.getElementById("userName").textContent = nome;
   document.getElementById("userMail").textContent = m.email || "";
+  let av = "";
+  if(m.avatar) av = PB_URL + "/api/files/" + m.collectionId + "/" + m.id + "/" + m.avatar;        // campo file "avatar" su PocketBase
+  else if(m.meta && m.meta.avatarUrl) av = m.meta.avatarUrl;                                       // avatar di Google OAuth
+  const avEl = document.getElementById("userAvatar");
+  document.getElementById("userFallback").style.display = av ? "none" : "";
+  avEl.style.display = av ? "" : "none";
+  if(av) avEl.src = av;
   aggiornaMenuUtente();
   const deg = document.getElementById("degustatore");
   if(deg && !deg.value.trim()) deg.value = m.name || "";
