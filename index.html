@@ -220,7 +220,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.19</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.20</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -255,7 +255,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.19</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.20</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2567,6 +2567,7 @@ function aggiornaLista(){
           <span style="display:flex;align-items:center;gap:5px;flex:none;">
             <button onclick="carica('${s.id}')" title="Apri e modifica">✏️</button>
             ${stampabile ? `<button onclick="stampa('${s.id}')" title="Stampa / PDF">🖨️</button>` : ""}
+            <button onclick="condividiScheda('${s.id}')" title="Condividi con un altro utente">📤</button>
             <button onclick="elimina('${s.id}')" title="Elimina">🗑</button>
             ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
           </span>
@@ -3083,6 +3084,49 @@ function utenteVerificato(){
   const m = pb && pb.authStore.model;
   return !!(m && m.verified);
 }
+/* ---- condivisione schede: invio ad una email, accettazione/rifiuto da parte del destinatario ---- */
+async function condividiScheda(id){
+  const s = load().find(x => String(x.id) === String(id));
+  if(!s) return;
+  const email = prompt("Email dell'utente con cui condividere questa scheda:");
+  if(email === null) return;
+  const em = email.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ alert("Inserisci un'email valida."); return; }
+  const m = pb.authStore.model;
+  const clone = JSON.parse(JSON.stringify(s));
+  delete clone.sid; delete clone.foto; delete clone.fotoCache;   // la copia e nuova: nessun legame col record originale
+  try{
+    await pb.collection("condivisioni").create({email: em, dati: JSON.stringify(clone), mittente: (m.name || m.email || "")});
+    alert("Scheda condivisa con " + em + "!\n\nSe l'email corrisponde a un utente registrato, la trovera tra le condivisioni da approvare alla prossima sincronizzazione.");
+  }catch(e){
+    alert("Condivisione non riuscita: " + (e && e.message ? e.message : e) + "\n\nServe la collection 'condivisioni' su PocketBase (vedi documentazione del progetto).");
+  }
+}
+
+async function gestisciCondivisioni(list){
+  let accettate = 0;
+  for(const rec of list){
+    let s = null;
+    try{ s = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati; }catch(e){}
+    if(!s || typeof s !== "object"){ try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){} continue; }
+    const da = rec.mittente ? (" da " + rec.mittente) : "";
+    const descr = (nomeVino(s) || "scheda senza nome") + (s.annata ? " " + s.annata : "");
+    const ok = confirm("Condivisione" + da + "\n\n" + descr + "\n\nAccettare questa scheda? Diventera tua come se l'avessi creata tu (il degustatore resta " + (s.degustatore || "invariato") + ").\n\nOK = accetta   Annulla = rifiuta");
+    try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){}   // in ogni caso la richiesta si consuma
+    if(ok){
+      delete s.sid; delete s.foto; delete s.fotoCache;
+      s.id = nuovoId();
+      s.aggiornata = new Date().toISOString();
+      store(load().concat([s]));
+      accettate++;
+    }
+  }
+  if(accettate){
+    aggiornaLista();
+    setTimeout(function(){ syncTutto(); }, 600);   // la nuova scheda viene creata subito sul server come tua
+  }
+}
+
 async function syncTutto(){
   if(!online() || syncInCorso) return;
   if(!utenteVerificato()){
@@ -3283,6 +3327,10 @@ async function syncTutto(){
     store(risultato);
     storeSyncMemo(nuovoMemo);
     storeFotoBloccati(fotoBloccati);
+    try{
+      const condivisioni = await pb.collection("condivisioni").getFullList({requestKey: null});
+      if(condivisioni && condivisioni.length) await gestisciCondivisioni(condivisioni);
+    }catch(e){ console.warn("condivisioni", e); }
     const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
     if(errori.length) syncErrore("caricamento schede", errori[0]);
     else syncMsg("☁️ aggiornato alle " + ora, true);
