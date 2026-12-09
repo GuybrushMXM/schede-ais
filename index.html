@@ -217,7 +217,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.13</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.14</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -245,7 +245,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.13</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.14</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -273,16 +273,16 @@
   <div class="card">
     <h2>Dati generali</h2>
     <div class="grid2">
-      <div><label>Degustatore <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label><input id="degustatore"></div>
+      <div><label>Degustatore <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label><input id="degustatore"></div>
       <div><label>Luogo</label>
         <div style="position:relative;">
           <input id="luogo" style="width:100%;padding-right:44px;box-sizing:border-box;">
           <button type="button" onclick="prendiPosizione(this)" title="Usa la mia posione" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:8px;background:var(--wine);color:#fff;font-size:15px;cursor:pointer;">📍</button>
         </div>
       </div>
-      <div><label>Data <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label><div style="position:relative;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="width:100%;padding-right:44px;box-sizing:border-box;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
+      <div><label>Data <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label><div style="position:relative;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="width:100%;padding-right:44px;box-sizing:border-box;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
       <div><label>Ora</label><div style="position:relative;"><input id="ora" type="time" style="width:100%;padding-right:44px;box-sizing:border-box;"><button type="button" onclick="document.getElementById('ora').value = new Date().toTimeString().slice(0,5)" title="Applica l'ora attuale" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
-      <div><label>Tipologia vino <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label>
+      <div><label>Tipologia vino <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
           <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
           <option>Rosso frizzante</option><option>Bianco frizzante</option><option>Rosato frizzante</option>
@@ -292,7 +292,7 @@
       </div>
       <div><label>Campione n.</label><select id="campione"><option value="">—</option></select></div>
       <div style="grid-column:1/-1;position:relative;"><label>Denominazione vino</label><input id="denominazione" placeholder="es. Barolo DOCG" autocomplete="off"><div id="denSug" style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:55;max-height:260px;overflow:auto;"></div></div>
-      <div><label>Annata <span style="color:#c0392b;font-size:11px;vertical-align:super;">*</span></label>
+      <div><label>Annata <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label>
         <select id="annata" onchange="annataCambiata()"><option value="">—</option></select>
         <div id="blendBox" style="display:none; margin-top:6px;">
           <label style="margin-top:0;">Annate del blend (selezionane più di una)</label>
