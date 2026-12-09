@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.4</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.5</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.4</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2445,8 +2445,8 @@ function aggiornaLista(){
 function aggiornaListaDaFiltri(){ paginaCorrente = 1; aggiornaLista(); }
 
 function paginazioneHTML(totale, pagineTotali){
-  const stile = 'style="padding:6px 8px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;"';
-  const selettore = '<select onchange="cambiaPerPagina(this.value)" ' + stile + '>' +
+  const stileSel = 'padding:6px 8px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;';
+  const selettore = '<select onchange="cambiaPerPagina(this.value)" style="' + stileSel + '">' +
     [10,25,50,100].map(n => '<option value="' + n + '"' + (n === perPagina ? " selected" : "") + '>' + n + ' per pagina</option>').join("") +
     '</select>';
   if(pagineTotali <= 1){
@@ -2456,11 +2456,14 @@ function paginazioneHTML(totale, pagineTotali){
   }
   const da = (paginaCorrente - 1) * perPagina + 1;
   const aNum = Math.min(paginaCorrente * perPagina, totale);
-  return '<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px;font-size:13px;color:#8a7a72;flex-wrap:wrap;">' +
-    '<button type="button" class="btn btn-soft" ' + (paginaCorrente <= 1 ? "disabled " : "") + 'onclick="cambiaPagina(-1)">← Prec.</button>' +
-    '<span>Pagina ' + paginaCorrente + ' di ' + pagineTotali + ' · ' + da + '-' + aNum + ' di ' + totale + '</span>' +
-    '<button type="button" class="btn btn-soft" ' + (paginaCorrente >= pagineTotali ? "disabled " : "") + 'onclick="cambiaPagina(1)">Succ. →</button>' +
-    selettore + '</div>';
+  // Prec / numero di pagina / Succ. su UNICA riga: il bottone non disponibile è disattivato anche visivamente
+  const stileBtn = 'width:auto;flex:0 0 auto;padding:6px 10px;font-size:12px;';
+  const btnPrec = '<button type="button" class="btn btn-soft" style="' + stileBtn + (paginaCorrente <= 1 ? 'opacity:.4;' : '') + '" ' + (paginaCorrente <= 1 ? 'disabled ' : '') + 'onclick="cambiaPagina(-1)">← Prec.</button>';
+  const btnSucc = '<button type="button" class="btn btn-soft" style="' + stileBtn + (paginaCorrente >= pagineTotali ? 'opacity:.4;' : '') + '" ' + (paginaCorrente >= pagineTotali ? 'disabled ' : '') + 'onclick="cambiaPagina(1)">Succ. →</button>';
+  return '<div style="display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:12px;color:#8a7a72;">' + btnPrec +
+    '<span style="flex:1 1 auto;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pagina ' + paginaCorrente + ' di ' + pagineTotali + ' · ' + da + '-' + aNum + ' di ' + totale + '</span>' +
+    btnSucc + '</div>' +
+    '<div style="margin:2px 0 4px;">' + selettore + '</div>';
 }
 function cambiaPagina(d){ paginaCorrente += d; aggiornaLista(); }
 function cambiaPerPagina(n){
