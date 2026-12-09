@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.5</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.7</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.5</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.7</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2118,6 +2118,98 @@ function closeStampa(){
   document.getElementById("printModal").classList.remove("open");
 }
 
+function iosStandalone(){
+  // app aggiunta alla home di iPhone/iPad (modalita standalone): li window.print() e disattivata da iOS
+  return (navigator.standalone === true) ||
+    ((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) && /iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent || ""));
+}
+function stampaOEsplica(){
+  if(iosStandalone()){
+    // app sulla home di iOS: window.print() e disattivato da iOS -> generiamo un PDF e lo passiamo al menu Condividi
+    generaPDFDaPrintArea();
+    return;
+  }
+  window.print();
+}
+
+/* ---- generazione PDF in-app (home screen iOS): html2canvas + jsPDF caricati solo quando serve, con SRI ---- */
+let pdfLibsPromise = null;
+function caricaScriptSRI(url, integrity){
+  return new Promise(function(res, rej){
+    const s = document.createElement("script");
+    s.src = url; s.integrity = integrity; s.crossOrigin = "anonymous";
+    s.onload = function(){ res(); };
+    s.onerror = function(){ rej(new Error("Libreria non caricata (rete?)")); };
+    document.head.appendChild(s);
+  });
+}
+function caricaLibPDF(){
+  if(!pdfLibsPromise){
+    pdfLibsPromise = (async function(){
+      await caricaScriptSRI("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", "sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==");
+      await caricaScriptSRI("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js", "sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==");
+    })();
+  }
+  return pdfLibsPromise;
+}
+function overlayPDF(testo){
+  let o = document.getElementById("pdfOverlay");
+  if(!o){
+    o = document.createElement("div");
+    o.id = "pdfOverlay";
+    o.style.cssText = "position:fixed;inset:0;background:rgba(30,10,15,.55);z-index:9999;display:flex;align-items:center;justify-content:center;";
+    o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 26px;font-size:14px;color:#3a2b30;max-width:80%;text-align:center;">⏳ <span id="pdfOverlayMsg"></span></div>';
+    document.body.appendChild(o);
+  }
+  document.getElementById("pdfOverlayMsg").textContent = testo;
+  o.style.display = "flex";
+}
+function chiudiOverlayPDF(){
+  const o = document.getElementById("pdfOverlay");
+  if(o) o.style.display = "none";
+}
+async function generaPDFDaPrintArea(){
+  const area = document.getElementById("printArea");
+  const pagine = area.querySelectorAll(".pdf-page");
+  if(!pagine.length){ alert("Niente da stampare."); return; }
+  const n = pagine.length;
+  const stilePrec = area.getAttribute("style");
+  try{
+    overlayPDF("Preparo il PDF…");
+    await caricaLibPDF();
+    // html2canvas non renderizza elementi display:none: mostriamo l'area fuori schermo
+    area.style.cssText = "position:absolute;left:-12000px;top:0;width:794px;background:#fff;";
+    let pdf = null;
+    for(let i = 0; i < n; i++){
+      overlayPDF("Creo il PDF… pagina " + (i + 1) + " di " + n);
+      await new Promise(function(r){ setTimeout(r, 30); }); // lascia respirare l'interfaccia
+      const canvas = await html2canvas(pagine[i], {scale: 2, backgroundColor: "#ffffff", logging: false});
+      const img = canvas.toDataURL("image/jpeg", 0.95);
+      if(!pdf) pdf = new jspdf.jsPDF({unit: "mm", format: "a4", orientation: "portrait", compress: true});
+      else pdf.addPage();
+      pdf.addImage(img, "JPEG", 0, 0, 210, 297);
+    }
+    chiudiOverlayPDF();
+    const blob = pdf.output("blob");
+    const nome = "Schede-AIS-" + n + (n === 1 ? "-pagina" : "-pagine") + ".pdf";
+    const file = new File([blob], nome, {type: "application/pdf"});
+    if(navigator.canShare && navigator.canShare({files: [file]})){
+      await navigator.share({files: [file], title: "Schede AIS"}); // menu Condividi iOS: da li si stampa anche dalla home
+    }else{
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 8000);
+    }
+  }catch(e){
+    alert("Generazione PDF non riuscita: " + (e && e.message ? e.message : e) + "\n\nProva ad aprire l'app da Safari o Chrome per stampare.");
+  }finally{
+    if(stilePrec) area.setAttribute("style", stilePrec); else area.removeAttribute("style");
+    chiudiOverlayPDF();
+  }
+}
+
 let stampaLista = [];
 function stampaTutto(){
   const a = load().filter(schedaFiltrata);
@@ -2140,7 +2232,7 @@ function scegliStampaMulti(tipo){
   });
   area.innerHTML = pdfCSS + html; // .pdf-page ha già page-break-after:always
   document.title = "Schede AIS - stampa (" + stampaLista.length + " schede)";
-  setTimeout(() => window.print(), 400);
+  setTimeout(stampaOEsplica, 400);
   setTimeout(() => { document.title = "Schede AIS"; }, 2000);
 }
 function closeStampaMulti(){ document.getElementById("printModalMulti").classList.remove("open"); }
@@ -2153,7 +2245,7 @@ function eseguiStampa(s, tipo){
   area.innerHTML = pdfCSS + html;
   const nomeScheda = tipo === "punti" ? "Valutazione a punti" : tipo === "desc" ? "Analitico-descrittiva" : "Valutazione a punti + Analitico-descrittiva";
   document.title = [nomeVino(s), s.annata, s.campione ? "camp. " + s.campione : "", nomeScheda].filter(Boolean).join(" - ");
-  setTimeout(() => window.print(), 400);
+  setTimeout(stampaOEsplica, 400);
   setTimeout(() => { document.title = "Schede AIS"; }, 2000);
 }
 
