@@ -47,6 +47,7 @@
     color:var(--wine); border-bottom:2px solid var(--wine); padding-bottom:6px;
   }
   .grid2{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px;}
+  .grid2 > div{min-width:0; max-width:100%;}
   label{display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px;}
   input, select, textarea{
     width:100%; min-width:0; max-width:100%; box-sizing:border-box; padding:11px 12px; border:1px solid var(--line); border-radius:10px;
@@ -215,7 +216,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.11</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.12</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +244,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.11</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.12</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -352,7 +353,6 @@
   <button class="btn btn-primary" style="margin-top:0;" onclick="nuovaScheda()">＋ Nuova scheda</button>
   <div id="listaSchede"></div>
   <div id="azioniLista" style="display:none;flex-direction:column;gap:8px;margin-top:12px;">
-    <button class="btn btn-soft" id="btnRimuoviFiltri" onclick="azzeraFiltri()" style="display:none;width:100%;">✕ Rimuovi filtri</button>
     <div style="display:flex;gap:8px;">
       <button class="btn btn-danger" id="btnCancellaTutto" onclick="cancellaTutto()" style="flex:1;">🗑 Cancella tutto</button>
       <button class="btn btn-soft" id="btnStampaTutto" onclick="stampaTutto()" style="flex:1;">🖨️ Stampa tutto</button>
@@ -2377,8 +2377,11 @@ function assicuraBarraFiltri(){
   wrap.id = "filtriWrap";
   wrap.style.marginBottom = "12px";
   wrap.innerHTML =
-    '<button type="button" id="filtriToggle" onclick="toggleFiltri()" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:6px 12px;font-size:13px;cursor:pointer;">Filtri ▾</button>' +
-    '<div id="filtriBarra" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;align-items:center;">' +
+    '<div style="display:flex;gap:8px;margin-bottom:8px;">' +
+    '<button type="button" id="filtriToggle" onclick="toggleFiltri()" style="flex:1;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer;">Filtri ▾</button>' +
+    '<button type="button" id="btnRimuoviFiltri" onclick="azzeraFiltri()" style="flex:1;display:none;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer;">✕ Rimuovi filtri</button>' +
+    '</div>' +
+    '<div id="filtriBarra" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:0;align-items:center;">' +
     '<div style="position:relative;">' +
       '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;mostraSugFiltro();aggiornaListaDaFiltri()" onblur="setTimeout(function(){var b=document.getElementById(\'fSug\');if(b)b.style.display=\'none\';},150)">' +
       '<div id="fSug" style="display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:60;overflow:hidden;"></div>' +
