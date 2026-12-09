@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.4.9</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.4.10</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -230,6 +230,7 @@
           <div id="verifyMsg" style="font-size:11px;color:var(--muted);padding:0 4px 8px;"></div>
         </div>
         <button onclick="syncTutto();chiudiUserMenu()" title="Sincronizza ora" style="width:100%;border:1px solid var(--wine);background:transparent;color:var(--wine);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">☁️ Sincronizza</button>
+        <button onclick="cambiaPassword();chiudiUserMenu()" title="Imposta o cambia la password di accesso" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#3a2b30;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">🔑 Modifica password</button>
         <button onclick="logout()" title="Esci" style="width:100%;border:none;background:var(--wine);color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:6px;">Esci</button>
         <button onclick="eliminaAccount()" title="Elimina il tuo account e tutti i tuoi dati" style="width:100%;border:1px solid #e8a0a8;background:transparent;color:#e8a0a8;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;">Elimina account</button>
         <button id="btnDiag" onclick="esportaDiagnostica();chiudiUserMenu()" title="Scarica un file di diagnostica da inviare per il supporto" style="width:100%;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-top:6px;">🩺 Esporta diagnostica</button>
@@ -242,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.9</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.10</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -3128,11 +3129,27 @@ function esportaDiagnostica(){
 function toggleUserMenu(ev){
   if(ev && ev.stopPropagation) ev.stopPropagation();
   const m = document.getElementById("userMenu");
-  m.style.display = (m.style.display === "none" || !m.style.display) ? "" : "none";
+  if(!m) return;
+  m.style.display = (m.style.display === "block") ? "none" : "block";
+  aggiornaMenuUtente();
 }
 function chiudiUserMenu(){
   const m = document.getElementById("userMenu");
   if(m) m.style.display = "none";
+}
+async function cambiaPassword(){
+  const p1 = prompt("Nuova password (minimo 8 caratteri):");
+  if(p1 === null) return;
+  if(p1.length < 8){ alert("La password deve avere almeno 8 caratteri."); return; }
+  const p2 = prompt("Conferma la nuova password:");
+  if(p2 === null) return;
+  if(p1 !== p2){ alert("Le password non coincidono."); return; }
+  try{
+    await pb.collection("users").update(pb.authStore.model.id, {password: p1, passwordConfirm: p2});
+    alert("Password aggiornata! Potrai usarla per l'accesso con email.");
+  }catch(e){
+    alert("Aggiornamento non riuscito: " + (e && e.message ? e.message : e));
+  }
 }
 function aggiornaMenuUtente(){
   const mv = document.getElementById("menuVerify");
