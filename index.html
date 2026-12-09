@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.4.10</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.0</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.4.10</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.0</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -373,7 +373,7 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.29.0/dist/pocketbase.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.29.0/dist/pocketbase.umd.js" integrity="sha512-nZnMwsUsE58IihWCCxJVaXpB4Bgk1I1FhNtc5ftNFjPFX/buFe3Lzc5Yr3QFEfpQCKdSpblYRwAfjTwtDfJK1g==" crossorigin="anonymous"></script>
 <script>
 /* ================= DATI ================= */
 const VOTI = ["10","9","8","7"];
@@ -940,7 +940,7 @@ function renderGalleria(){
   box.style.display = "flex";
   box.innerHTML = fotoLista.map((f, i) =>
     `<div style="position:relative;flex:0 0 auto;">
-      <img src="${f}" alt="Foto ${i + 1}" onclick="mostraFotoFull(this.src)" title="Tocca per ingrandire" style="height:150px;max-width:230px;width:auto;object-fit:contain;border-radius:10px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;margin:0 auto;cursor:pointer;">
+      <img src="${esc(f)}" alt="Foto ${i + 1}" onclick="mostraFotoFull(this.src)" title="Tocca per ingrandire" style="height:150px;max-width:230px;width:auto;object-fit:contain;border-radius:10px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;margin:0 auto;cursor:pointer;">
       <button type="button" onclick="rimuoviFotoIdx(${i})" title="Rimuovi questa foto" style="position:absolute;top:4px;right:4px;border:none;background:rgba(42,30,34,.78);color:#fff;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer;line-height:1;">✕</button>
     </div>`).join("");
 }
@@ -1778,8 +1778,12 @@ const REQ = [
 const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","cantina","nomeFantasia"];
 const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicita","sapidita"];
 
+function nuovoId(){
+  return (crypto.randomUUID) ? crypto.randomUUID() : "id" + Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
 function raccogli(){
-  const s = {id: Date.now() + Math.random(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
+  const s = {id: nuovoId(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
   ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","cantina","nomeFantasia"].forEach(k => s[k] = document.getElementById(k).value);
   s.data = parseDataIT(s.data) || s.data;
   if(s.annata === "Blend")
@@ -2162,10 +2166,10 @@ function placeholderFoto(){
 }
 function thumbScheda(s){
   const local = fotoArray(s.foto)[0];
-  if(local) return `<img src="${local}" onclick="event.stopPropagation();mostraFotoFull(this.src)" style="cursor:pointer;object-fit:cover;">`;
+  if(local) return `<img src="${esc(local)}" onclick="event.stopPropagation();mostraFotoFull(this.src)" style="cursor:pointer;object-fit:cover;">`;
   if(s.fotoCache){
     const mem = fotoMemoria[String(s.id)];
-    if(mem) return `<img src="${mem}" onclick="event.stopPropagation();mostraFotoFull(this.src)" style="cursor:pointer;object-fit:cover;">`;
+    if(mem) return `<img src="${esc(mem)}" onclick="event.stopPropagation();mostraFotoFull(this.src)" style="cursor:pointer;object-fit:cover;">`;
     if(s.sid && typeof online === "function" && online() && !fotoMemoria["c" + s.id]){
       fotoMemoria["c" + s.id] = true; // una sola richiesta per scheda per sessione
       ripristinaFotoScheda(s).then(f => {
@@ -2366,9 +2370,9 @@ function aggiornaLista(){
             <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo : ""].filter(Boolean).join(" · ")}</div>
           </div>
           <span style="display:flex;align-items:center;gap:5px;flex:none;">
-            <button onclick="carica(${s.id})" title="Apri e modifica">✏️</button>
-            ${stampabile ? `<button onclick="stampa(${s.id})" title="Stampa / PDF">🖨️</button>` : ""}
-            <button onclick="elimina(${s.id})" title="Elimina">🗑</button>
+            <button onclick="carica('${s.id}')" title="Apri e modifica">✏️</button>
+            ${stampabile ? `<button onclick="stampa('${s.id}')" title="Stampa / PDF">🖨️</button>` : ""}
+            <button onclick="elimina('${s.id}')" title="Elimina">🗑</button>
             ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
           </span>
         </div>
@@ -2602,7 +2606,7 @@ function apriNuovaTab(st, titolo){
   const tab = document.createElement("button");
   tab.className = "tab tabscheda";
   tab.id = "tab_" + key;
-  tab.innerHTML = `<span class="tabtitle">${titolo}</span><span class="tabx" onclick="chiudiTabScheda(event,'${key}')">✕</span>`;
+  tab.innerHTML = `<span class="tabtitle">${esc(titolo)}</span><span class="tabx" onclick="chiudiTabScheda(event,'${key}')">✕</span>`;
   tab.onclick = function(ev){ if(ev.target.classList.contains("tabx")) return; attivaTabScheda(key); };
   document.getElementById("tabBar").appendChild(tab);
   aggiornaStileTab();
@@ -2864,13 +2868,14 @@ async function syncTutto(){
       return;
     }
     const server = new Map();
+    const illeggibili = new Set(); // record presenti sul server ma con dati non parsabili: NON sono cancellazioni
     serverRecs.forEach(rec => {
       try{
         const parsed = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
-        if(!parsed || typeof parsed !== "object") return;
+        if(!parsed || typeof parsed !== "object"){ illeggibili.add(rec.id); return; }
         parsed.sid = rec.id;
         server.set(rec.id, parsed);
-      }catch(e){}
+      }catch(e){ illeggibili.add(rec.id); }
     });
     // indice id-locale → record server (per adottare copie esistenti invece di duplicare)
     const serverByLocal = new Map();
@@ -2885,11 +2890,6 @@ async function syncTutto(){
     const visti = new Set();
     const cancellate = loadDel();
     for(const s of load()){
-      // se la scheda ha una foto non presente qui, recuperala (cache o server) prima di qualunque invio
-      if(s.fotoCache && !s.foto){
-        const f = await ripristinaFotoScheda(s);
-        if(f) s.foto = f;
-      }
       if(!s.sid){
         // nuova scheda: creala sul server
         try{
@@ -2901,6 +2901,7 @@ async function syncTutto(){
       }
       const srv = server.get(s.sid);
       if(!srv){
+        if(illeggibili.has(s.sid)){ risultato.push(s); continue; } // esiste sul server ma non leggibile: tieni la copia locale
         if(cancellate.indexOf(s.sid) >= 0) continue; // eliminata da un altro dispositivo: toglila anche qui
         // il record manca sul server: se esiste già una copia con lo stesso id locale, ADOTTALA invece di duplicare
         const copie = serverByLocal.get(String(s.id)) || [];
@@ -2908,6 +2909,7 @@ async function syncTutto(){
         if(adottabile){
           s.sid = adottabile;
           visti.add(adottabile);
+          if(s.fotoCache && !s.foto){ const f = await ripristinaFotoScheda(s); if(f) s.foto = f; }
           try{
             await pb.collection("schede").update(adottabile, {dati: JSON.stringify(s)});
           }catch(e){ console.warn("sync update", e); errori.push(e); }
@@ -2924,13 +2926,17 @@ async function syncTutto(){
       if((srv.aggiornata || "") > (s.aggiornata || "")){
         // il server ha la versione più recente: adottala
         risultato.push(srv);
-      }else{
-        // la copia locale è più recente (o uguale): spingila sul server
+      }else if((s.aggiornata || "") > (srv.aggiornata || "")){
+        // la copia locale è più recente: recupera la foto (un getOne, solo ora) e spingila
+        if(s.fotoCache && !s.foto){ const f = await ripristinaFotoScheda(s); if(f) s.foto = f; }
         try{
           await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
         }catch(e){
           console.warn("sync update", e); errori.push(e);
         }
+        risultato.push(s);
+      }else{
+        // timestamp identici: già allineate, nessun traffico verso il server
         risultato.push(s);
       }
     }
@@ -2939,6 +2945,7 @@ async function syncTutto(){
     const ancoraPendenti = loadDel();
     const idLocali = new Set(load().map(x => String(x.id)));
     server.forEach((srv, sid) => {
+      if(illeggibili.has(sid)) return; // record illeggibile: non toccarlo né adottarlo
       if(visti.has(sid) || risultato.some(x => x.sid === sid)) return;
       if(idLocali.has(String(srv.id))){
         // copia duplicata sul server di una scheda che ho già in locale: eliminala (con tomba, per gli altri dispositivi)
@@ -3138,14 +3145,28 @@ function chiudiUserMenu(){
   if(m) m.style.display = "none";
 }
 async function cambiaPassword(){
+  const m = pb && pb.authStore.model;
+  if(!m) return;
   const p1 = prompt("Nuova password (minimo 8 caratteri):");
   if(p1 === null) return;
   if(p1.length < 8){ alert("La password deve avere almeno 8 caratteri."); return; }
   const p2 = prompt("Conferma la nuova password:");
   if(p2 === null) return;
   if(p1 !== p2){ alert("Le password non coincidono."); return; }
+  const vecchia = prompt("Password attuale:\n(vuota + OK se entri solo con Google: ti arriva una email per impostarla)");
+  if(vecchia === null) return;
   try{
-    await pb.collection("users").update(pb.authStore.model.id, {password: p1, passwordConfirm: p2});
+    if(!vecchia){
+      // account Google-only: PocketBase richiede la vecchia password, quindi usa il reset via email
+      await pb.collection("users").requestPasswordReset(m.email);
+      alert("Ti abbiamo inviato una email con il link per impostare la password (controlla anche lo spam).");
+      return;
+    }
+    await pb.collection("users").update(m.id, {oldPassword: vecchia, password: p1, passwordConfirm: p2});
+    // la nuova password invalida il token attuale: ri-autenticati subito con email + nuova password
+    await pb.collection("users").authWithPassword(m.email, p1);
+    salvaAuthSuCookie();
+    aggiornaMenuUtente();
     alert("Password aggiornata! Potrai usarla per l'accesso con email.");
   }catch(e){
     alert("Aggiornamento non riuscito: " + (e && e.message ? e.message : e));
