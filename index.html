@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.2</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.3</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.2</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.3</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -350,7 +350,11 @@
 <div id="scarica" class="page active">
   <button class="btn btn-primary" style="margin-top:0;" onclick="nuovaScheda()">＋ Nuova scheda</button>
   <div id="listaSchede"></div>
-  <button class="btn btn-danger" onclick="cancellaTutto()">🗑 Cancella tutto</button>
+  <div id="azioniLista" style="display:none;gap:8px;flex-wrap:wrap;margin-top:12px;">
+    <button class="btn btn-danger" id="btnCancellaTutto" onclick="cancellaTutto()">🗑 Cancella tutto</button>
+    <button class="btn btn-soft" id="btnStampaTutto" onclick="stampaTutto()">🖨️ Stampa tutto</button>
+    <button class="btn btn-soft" id="btnRimuoviFiltri" onclick="azzeraFiltri()" style="display:none;">✕ Rimuovi filtri</button>
+  </div>
 </div>
 
 <div id="printArea"></div>
@@ -362,6 +366,17 @@
     <button class="btn btn-soft" onclick="scegliStampa('desc')">Scheda analitico-descrittiva</button>
     <button class="btn btn-primary" onclick="scegliStampa('tutto')">Entrambe</button>
     <button class="btn btn-danger" onclick="closeStampa()">Annulla</button>
+  </div>
+</div>
+
+<div id="printModalMulti" class="pmodal" onclick="if(event.target===this)closeStampaMulti()">
+  <div class="mbox">
+    <h3>🖨️ Stampa multipla</h3>
+    <p id="printMultiInfo" style="font-size:13px;color:#8a7a72;margin:0 0 10px;"></p>
+    <button class="btn btn-soft" onclick="scegliStampaMulti('punti')">Valutazione a punti</button>
+    <button class="btn btn-soft" onclick="scegliStampaMulti('desc')">Analitico-descrittiva</button>
+    <button class="btn btn-primary" onclick="scegliStampaMulti('tutto')">Entrambe</button>
+    <button class="btn btn-danger" onclick="closeStampaMulti()">Annulla</button>
   </div>
 </div>
 
@@ -2101,6 +2116,33 @@ function closeStampa(){
   document.getElementById("printModal").classList.remove("open");
 }
 
+let stampaLista = [];
+function stampaTutto(){
+  const a = load().filter(schedaFiltrata);
+  stampaLista = a.filter(s => { const sez = sezioniDi(s); return sez.punti || sez.desc; });
+  if(!stampaLista.length){ alert("Nessuna scheda stampabile in visione."); return; }
+  const info = document.getElementById("printMultiInfo");
+  if(info) info.textContent = stampaLista.length + " schede verranno stampate una dopo l'altra (salto pagina automatico).";
+  document.getElementById("printModalMulti").classList.add("open");
+}
+function scegliStampaMulti(tipo){
+  document.getElementById("printModalMulti").classList.remove("open");
+  const area = document.getElementById("printArea");
+  let html = "";
+  stampaLista.forEach(s => {
+    // per ogni scheda stampa solo le parti effettivamente compilate (come nella stampa singola)
+    const sez = sezioniDi(s);
+    const t = tipo === "tutto" ? (sez.punti && sez.desc ? "tutto" : sez.punti ? "punti" : "desc") : tipo;
+    if(t !== "punti") html += pdfPaginaDesc(s);
+    if(t !== "desc") html += pdfPaginaPunti(s);
+  });
+  area.innerHTML = pdfCSS + html; // .pdf-page ha già page-break-after:always
+  document.title = "Schede AIS - stampa (" + stampaLista.length + " schede)";
+  setTimeout(() => window.print(), 400);
+  setTimeout(() => { document.title = "Schede AIS"; }, 2000);
+}
+function closeStampaMulti(){ document.getElementById("printModalMulti").classList.remove("open"); }
+
 function eseguiStampa(s, tipo){
   const area = document.getElementById("printArea");
   let html = "";
@@ -2192,6 +2234,9 @@ function thumbScheda(s){
 
 /* ---- filtri dello storico (blocco collassabile) ---- */
 let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
+/* paginazione dello storico: 25/pagina di default, scelta tra 10/25/50/100 (persistita) */
+let paginaCorrente = 1;
+let perPagina = (function(){ const n = parseInt(localStorage.getItem("ais_per_pagina") || "25", 10); return [10,25,50,100].indexOf(n) >= 0 ? n : 25; })();
 /* mappa inversa: denominazione ufficiale (minuscola) -> regioni, per il filtro regione */
 const DENOM_TO_REGIONS = {};
 Object.keys(DISC_PER_REGION).forEach(reg => {
@@ -2239,17 +2284,17 @@ function assicuraBarraFiltri(){
     '<button type="button" id="filtriToggle" onclick="toggleFiltri()" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:6px 12px;font-size:13px;cursor:pointer;">Filtri ▾</button>' +
     '<div id="filtriBarra" style="display:none;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;">' +
     '<div style="position:relative;flex:1 1 190px;min-width:150px;">' +
-      '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;mostraSugFiltro();aggiornaLista()" onblur="setTimeout(function(){var b=document.getElementById(\'fSug\');if(b)b.style.display=\'none\';},150)">' +
+      '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;mostraSugFiltro();aggiornaListaDaFiltri()" onblur="setTimeout(function(){var b=document.getElementById(\'fSug\');if(b)b.style.display=\'none\';},150)">' +
       '<div id="fSug" style="display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:60;overflow:hidden;"></div>' +
     '</div>' +
-    '<select id="fCan" onchange="filtri.cantina=this.value;aggiornaLista()"></select>' +
-    '<select id="fDeg" onchange="filtri.degustatore=this.value;aggiornaLista()"></select>' +
-    '<select id="fTip" onchange="filtri.tipologia=this.value;aggiornaLista()"></select>' +
-    '<select id="fAnn" onchange="filtri.annata=this.value;aggiornaLista()"></select>' +
-    '<select id="fLuo" onchange="filtri.luogo=this.value;aggiornaLista()"></select>' +
-    '<select id="fReg" onchange="filtri.regione=this.value;aggiornaLista()"></select>' +
-    '<select id="fDisc" onchange="filtri.disciplinare=this.value;aggiornaLista()"></select>' +
-    '<select id="fVot" onchange="filtri.voto=this.value;aggiornaLista()"><option value="">Voto: tutti</option><option value="90">Voto ≥ 90</option><option value="85">Voto ≥ 85</option><option value="80">Voto ≥ 80</option><option value="70">Voto ≥ 70</option><option value="nv">Senza voto</option></select>' +
+    '<select id="fCan" onchange="filtri.cantina=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fDeg" onchange="filtri.degustatore=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fTip" onchange="filtri.tipologia=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fAnn" onchange="filtri.annata=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fLuo" onchange="filtri.luogo=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fReg" onchange="filtri.regione=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fDisc" onchange="filtri.disciplinare=this.value;aggiornaListaDaFiltri()"></select>' +
+    '<select id="fVot" onchange="filtri.voto=this.value;aggiornaListaDaFiltri()"><option value="">Voto: tutti</option><option value="90">Voto ≥ 90</option><option value="85">Voto ≥ 85</option><option value="80">Voto ≥ 80</option><option value="70">Voto ≥ 70</option><option value="nv">Senza voto</option></select>' +
     '<button type="button" onclick="azzeraFiltri()" title="Azzera filtri" style="border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;">✕</button>' +
     '</div>';
   lista.parentNode.insertBefore(wrap, lista);
@@ -2277,6 +2322,7 @@ function applicaSugFiltro(v){
   filtri.testo = v;
   const box = document.getElementById("fSug");
   if(box) box.style.display = "none";
+  paginaCorrente = 1;
   aggiornaLista();
 }
 function azzeraFiltri(){
@@ -2284,6 +2330,7 @@ function azzeraFiltri(){
   ["fTesto","fCan","fDeg","fTip","fAnn","fLuo","fVot","fReg","fDisc"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
   const box = document.getElementById("fSug");
   if(box) box.style.display = "none";
+  paginaCorrente = 1;
   aggiornaLista();
 }
 function valorDistinct(campo){
@@ -2357,12 +2404,18 @@ function aggiornaLista(){
   const badge = document.getElementById("countBadge");
   badge.style.display = a.length ? "inline-block" : "none";
   badge.textContent = a.length + (a.length !== tutte.length ? "/" + tutte.length : "");
+  aggiornaAzioniLista(a, tutte);
   const el = document.getElementById("listaSchede");
   if(!a.length){
     el.innerHTML = `<div class="empty">${tutte.length ? "Nessuna scheda corrisponde ai filtri." : 'Nessuna scheda salvata.<br>Compila la scheda e tocca "Salva".'}</div>`;
     return;
   }
-  el.innerHTML = a.map(s => {
+  const pagineTotali = Math.max(1, Math.ceil(a.length / perPagina));
+  if(paginaCorrente > pagineTotali) paginaCorrente = pagineTotali;
+  if(paginaCorrente < 1) paginaCorrente = 1;
+  const inizio = (paginaCorrente - 1) * perPagina;
+  const visibili = a.slice(inizio, inizio + perPagina);
+  el.innerHTML = visibili.map(s => {
     const sez = sezioniDi(s);
     const stampabile = sez.punti || sez.desc;
     return `
@@ -2384,7 +2437,48 @@ function aggiornaLista(){
         </div>
       </div>
     </div>`;
-  }).join("");
+  }).join("") + paginazioneHTML(a.length, pagineTotali);
+}
+
+function aggiornaListaDaFiltri(){ paginaCorrente = 1; aggiornaLista(); }
+
+function paginazioneHTML(totale, pagineTotali){
+  if(pagineTotali <= 1) return "";
+  const da = (paginaCorrente - 1) * perPagina + 1;
+  const aNum = Math.min(paginaCorrente * perPagina, totale);
+  return '<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px;font-size:13px;color:#8a7a72;flex-wrap:wrap;">' +
+    '<button type="button" class="btn btn-soft" ' + (paginaCorrente <= 1 ? "disabled " : "") + 'onclick="cambiaPagina(-1)">← Prec.</button>' +
+    '<span>Pagina ' + paginaCorrente + ' di ' + pagineTotali + ' · ' + da + '-' + aNum + ' di ' + totale + '</span>' +
+    '<button type="button" class="btn btn-soft" ' + (paginaCorrente >= pagineTotali ? "disabled " : "") + 'onclick="cambiaPagina(1)">Succ. →</button>' +
+    '<select onchange="cambiaPerPagina(this.value)" style="padding:6px 8px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;">' +
+    [10,25,50,100].map(n => '<option value="' + n + '"' + (n === perPagina ? " selected" : "") + '>' + n + ' per pagina</option>').join("") +
+    '</select></div>';
+}
+function cambiaPagina(d){ paginaCorrente += d; aggiornaLista(); }
+function cambiaPerPagina(n){
+  perPagina = [10,25,50,100].indexOf(parseInt(n, 10)) >= 0 ? parseInt(n, 10) : 25;
+  try{ localStorage.setItem("ais_per_pagina", perPagina); }catch(e){}
+  paginaCorrente = 1;
+  aggiornaLista();
+}
+
+function aggiornaAzioniLista(a, tutte){
+  const wrap = document.getElementById("azioniLista");
+  if(!wrap) return;
+  const filtriAttivi = a.length !== tutte.length;
+  wrap.style.display = tutte.length ? "flex" : "none";
+  const btnCanc = document.getElementById("btnCancellaTutto");
+  if(btnCanc){
+    btnCanc.style.display = a.length ? "" : "none";
+    btnCanc.textContent = filtriAttivi ? "🗑 Cancella le schede in visione (" + a.length + ")" : "🗑 Cancella tutto";
+  }
+  const btnSt = document.getElementById("btnStampaTutto");
+  if(btnSt){
+    btnSt.style.display = a.length ? "" : "none";
+    btnSt.textContent = filtriAttivi ? "🖨️ Stampa le schede in visione (" + a.length + ")" : "🖨️ Stampa tutto";
+  }
+  const btnRim = document.getElementById("btnRimuoviFiltri");
+  if(btnRim) btnRim.style.display = filtriAttivi ? "" : "none";
 }
 
 function fmtData(iso){
@@ -2417,11 +2511,21 @@ async function elimina(id){
 }
 
 function cancellaTutto(){
-  if(!confirm("Eliminare TUTTE le schede salvate?")) return;
-  const sids = load().map(s => s.sid).filter(Boolean);
+  const tutte = load();
+  const a = tutte.filter(schedaFiltrata);
+  if(!a.length) return;
+  const filtriAttivi = a.length !== tutte.length;
+  const msg = filtriAttivi
+    ? "Eliminare le " + a.length + " schede in visione?\n(Le altre " + (tutte.length - a.length) + " non toccate dai filtri restano salvate.)"
+    : "Eliminare TUTTE le schede salvate?";
+  if(!confirm(msg)) return;
+  const daEliminare = {};
+  a.forEach(s => { daEliminare[String(s.id)] = true; });
+  const sids = a.map(s => s.sid).filter(Boolean);
   storeDel(loadDel().concat(sids));
   sids.forEach(sid => syncDelete(sid));
-  localStorage.removeItem(KEY);
+  store(tutte.filter(s => !daEliminare[String(s.id)]));
+  paginaCorrente = 1;
   aggiornaLista();
 }
 
