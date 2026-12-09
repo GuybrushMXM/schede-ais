@@ -217,7 +217,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.14</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.15</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -245,7 +245,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.14</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.15</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -304,9 +304,8 @@
       <div><label>Riferimento</label><select id="prezzoTipo"><option value="">—</option><option>Bottiglia in cantina</option><option>Bottiglia in negozio</option><option>Bottiglia in enoteca</option><option>Bottiglia al ristorante</option><option>Calice in cantina</option><option>Calice in enoteca</option><option>Calice al ristorante</option></select></div>
       <div><label>Cantina</label><input id="cantina" placeholder="es. Antinori"></div>
       <div><label>Nome di fantasia vino</label><input id="nomeFantasia" placeholder="es. Tignanello"></div>
-      <div style="grid-column:1/-1;"><label>Foto bottiglia (puoi selezionarne più di una)</label><input id="foto" type="file" accept="image/*" multiple></div>
+      <div style="grid-column:1/-1;"><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*" style="display:none;"><div id="fotoGalleria" style="display:flex;gap:10px;margin-top:2px;"></div></div>
     </div>
-    <div id="fotoGalleria" style="display:none;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px;"></div>
   </div>
 
   <div class="card coll">
@@ -736,7 +735,7 @@ function selectFam(btn){
   blk.innerHTML = `
     <div class="lblrow"><label>Sotto-descrittori · ${fam} (facoltativi)</label></div>
     <div class="subchips" id="subchips_${k}">
-      ${(SUBS[fam] || []).map(s => `<button type="button" class="subchip" data-v="${s}" onclick="toggleSub('${fam}','${s}')">${abbr(s)}</button>`).join("")}
+      ${(SUBS[fam] || []).map(s => `<button type="button" class="subchip" data-v="${s}" onclick="toggleSub('${fam}','${s.replace(/'/g, "\\'")}')">${abbr(s)}</button>`).join("")}
     </div>
     <div style="display:flex;gap:6px;margin-top:8px;">
       <input id="subNew_${k}" placeholder="Altro sotto-descrittore…" onkeydown="if(event.key==='Enter'){event.preventDefault();addCustom('${fam}');}">
@@ -952,21 +951,41 @@ function chiudiFotoFull(){
   document.body.style.overflow = "";
 }
 
+let slotFotoCorrente = 0;
+function scattaFoto(i){
+  slotFotoCorrente = i;
+  const inp = document.getElementById("foto");
+  inp.value = "";
+  inp.click();
+}
 function renderGalleria(){
   const box = document.getElementById("fotoGalleria");
   if(!box) return;
-  if(!fotoLista.length){ box.innerHTML = ""; box.style.display = "none"; return; }
   box.style.display = "flex";
-  box.innerHTML = fotoLista.map((f, i) =>
-    `<div style="position:relative;flex:0 0 auto;">
-      <img src="${esc(f)}" alt="Foto ${i + 1}" onclick="mostraFotoFull(this.src)" title="Tocca per ingrandire" style="height:150px;max-width:230px;width:auto;object-fit:contain;border-radius:10px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;margin:0 auto;cursor:pointer;">
-      <button type="button" onclick="rimuoviFotoIdx(${i})" title="Rimuovi questa foto" style="position:absolute;top:4px;right:4px;border:none;background:rgba(42,30,34,.78);color:#fff;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer;line-height:1;">✕</button>
-    </div>`).join("");
+  const etichette = ["Fronte bottiglia", "Retro bottiglia"];
+  let html = "";
+  for(let i = 0; i < 2; i++){
+    const f = (fotoLista || [])[i];
+    if(f){
+      html += `<div style="position:relative;flex:1;">
+        <img src="${esc(f)}" alt="${etichette[i]}" onclick="mostraFotoFull(this.src)" title="Tocca per ingrandire" style="width:100%;height:170px;object-fit:cover;border-radius:12px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;cursor:pointer;">
+        <button type="button" onclick="event.stopPropagation();rimuoviFotoIdx(${i})" title="Rimuovi questa foto" style="position:absolute;top:5px;right:5px;border:none;background:rgba(42,30,34,.78);color:#fff;border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer;line-height:1;">✕</button>
+        <div style="text-align:center;font-size:11px;color:#8a7a72;margin-top:3px;">${etichette[i]}</div>
+      </div>`;
+    }else{
+      html += `<div onclick="scattaFoto(${i})" title="Aggiungi: ${etichette[i].toLowerCase()}" style="flex:1;height:170px;border:2px dashed #d8cfc7;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#8a7a72;">
+        <div style="font-size:30px;line-height:1;">+</div>
+        <div style="font-size:12px;text-align:center;padding:0 6px;">${etichette[i]}</div>
+      </div>`;
+    }
+  }
+  box.innerHTML = html;
 }
 function rimuoviFotoIdx(i){
-  if(i < 0 || i >= fotoLista.length) return;
+  if(i < 0 || i > 1) return;
+  if(!fotoLista[i]) return;
   if(!confirm("Rimuovere questa foto?")) return;
-  fotoLista.splice(i, 1);
+  fotoLista[i] = null;
   fotoRimossaManuale = true;
   renderGalleria();
 }
@@ -974,10 +993,8 @@ document.getElementById("foto").addEventListener("change", async e => {
   fotoRimossaManuale = false;
   const files = Array.from(e.target.files || []);
   if(!files.length) return;
-  for(const f of files){
-    const b64 = await comprimiFoto(f);
-    if(b64) fotoLista.push(b64);
-  }
+  const b64 = await comprimiFoto(files[0]);
+  if(b64) fotoLista[slotFotoCorrente] = b64;
   renderGalleria();
   e.target.value = "";
 });
@@ -1821,7 +1838,7 @@ function raccogli(){
   s.descrittori = JSON.parse(JSON.stringify(descSel));
   s.punteggio = sezioneCompilata("punti") ? fmtNum(punteggioAttuale) : "";
   s.sezioni = {punti: sezioneCompilata("punti"), desc: sezioneCompilata("desc")};
-  if(fotoLista.length){
+  if(fotoLista.some(Boolean)){
     s.foto = fotoLista.slice();
     s.fotoCache = true;
   }else{
@@ -2456,7 +2473,7 @@ function popolaFiltri(){
   const fr = document.getElementById("fReg");
   if(fr){
     const attuale = fr.value;
-    fr.innerHTML = '<option value="">Regione: tutte</option>' +
+    fr.innerHTML = '<option value="">Regione disciplinare: tutte</option>' +
       regioniDelleSchede().map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join("");
     fr.value = attuale;
   }
