@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.0</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.2</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.0</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.2</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1768,6 +1768,12 @@ function store(a){
 const KEY_DEL = "ais_cancellate";
 function loadDel(){ try{ return JSON.parse(localStorage.getItem(KEY_DEL) || "[]"); }catch(e){ return []; } }
 function storeDel(a){ cacheSalva(KEY_DEL, JSON.stringify(a)); try{ localStorage.setItem(KEY_DEL, JSON.stringify(a)); }catch(e){} }
+const KEY_SYNC_MEMO = "ais_sync_memo";
+function loadSyncMemo(){ try{ return JSON.parse(localStorage.getItem(KEY_SYNC_MEMO) || "{}"); }catch(e){ return {}; } }
+function storeSyncMemo(o){ try{ localStorage.setItem(KEY_SYNC_MEMO, JSON.stringify(o)); }catch(e){} }
+const KEY_FOTO_BLOCCATE = "ais_foto_bloccate";
+function loadFotoBloccati(){ try{ return JSON.parse(localStorage.getItem(KEY_FOTO_BLOCCATE) || "[]"); }catch(e){ return []; } }
+function storeFotoBloccati(a){ try{ localStorage.setItem(KEY_FOTO_BLOCCATE, JSON.stringify(a)); }catch(e){} }
 
 const REQ = [
   ["degustatore","Degustatore"],["data","Data"],["ora","Ora"],
@@ -1948,7 +1954,7 @@ function annullaModifica(){
 }
 
 function carica(id){
-  const s = load().find(x => x.id === id);
+  const s = load().find(x => String(x.id) === String(id)); // id arriva come stringa dall'onclick: le schede legacy hanno id numerici
   if(!s) return;
   const st = statoVuoto();
   CAMPI_GENERALI.forEach(k => st[k] = s[k] || "");
@@ -1968,7 +1974,7 @@ function carica(id){
   st.foto = s.foto || "";
   st.fotoCache = !!s.fotoCache;   // la foto esiste (su server): va scaricata su richiesta
   st.sid = s.sid || "";           // serve per scaricarla
-  st.editingId = id;
+  st.editingId = s.id;   // tipo originale (numero per le schede legacy, UUID per le nuove): i confronti in salvaScheda restano ===
   apriNuovaTab(st, titoloScheda(nomeVino(s), s.annata, s.campione));
 }
 
@@ -2073,12 +2079,12 @@ function pdfPaginaDesc(s){
 let stampaId = null;
 
 function stampa(id){
-  const s = load().find(x => x.id === id);
+  const s = load().find(x => String(x.id) === String(id));
   if(!s) return;
   const sez = sezioniDi(s);
   const haPunti = sez.punti, haDesc = sez.desc;
   if(haPunti && haDesc){
-    stampaId = id;
+    stampaId = s.id;
     document.getElementById("printModal").classList.add("open");
   } else {
     eseguiStampa(s, haPunti ? "punti" : "desc");
@@ -2400,8 +2406,8 @@ function sezioniDi(s){
 
 async function elimina(id){
   if(!confirm("Eliminare questa scheda?")) return;
-  const rec = load().find(x => x.id === id);
-  store(load().filter(x => x.id !== id));
+  const rec = load().find(x => String(x.id) === String(id));
+  store(load().filter(x => String(x.id) !== String(id)));
   aggiornaLista();
   if(rec && rec.sid){
     storeDel(loadDel().concat(rec.sid)); // tomba: ricorda la cancellazione per gli altri dispositivi
@@ -2840,6 +2846,7 @@ async function syncTutto(){
     syncMsg("☁️ sincronizzazione…");
     const uid = pb.authStore.model.id;
     let errori = [];
+    let fotoBloccati = [];
 
     // 0. ritenta le cancellazioni rimaste pendenti (es. fatte mentre si era offline)
     for(const sid of loadDel().slice()){
@@ -2849,15 +2856,15 @@ async function syncTutto(){
       }catch(e){ /* ancora non riuscita: riprova alla prossima sync */ }
     }
 
-    // 1. tira giù tutto dal server (confronto per-scheda: vince la copia con timestamp più recente)
-    let serverRecs = [];
+    // 1. pull incrementale: PRIMA solo id+updated di ogni record (pochi byte anche con centinaia di foto)…
+    let leggere = [];
     try{
       let pagina = 1;
       while(true){
-        const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200&page=" + pagina, {headers:{Authorization:"Bearer " + pb.authStore.token}});
+        const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200&page=" + pagina + "&fields=id,updated", {headers:{Authorization:"Bearer " + pb.authStore.token}});
         if(!r.ok) throw new Error("HTTP " + r.status);
         const j = await r.json();
-        serverRecs = serverRecs.concat(j.items || []);
+        leggere = leggere.concat(j.items || []);
         if((j.items || []).length < 200) break;
         pagina++;
         if(pagina > 50) break; // paracadute: ~10.000 record di massima copertura
@@ -2867,6 +2874,41 @@ async function syncTutto(){
       syncErrore("download", e);
       return;
     }
+    // memo dell'ultima sync: sid → {u: updated server, a: aggiornata allineata}; consente di saltare i record invariati
+    const memo = loadSyncMemo();
+    const nuovoMemo = {};
+    const locali = load();
+    const localBySid = new Map();
+    locali.forEach(s => { if(s.sid) localBySid.set(s.sid, s); });
+    const light = new Map(leggere.map(r => [r.id, r.updated]));
+    // …POI il corpo completo SOLO dei record nuovi, cambiati dall'ultima sync, o senza copia locale
+    const daScaricare = leggere.filter(r => {
+      const m = memo[r.id];
+      const loc = localBySid.get(r.id);
+      return !m || m.u !== r.updated || !loc || (loc.aggiornata || "") !== m.a;
+    }).map(r => r.id);
+    let serverRecs = [];
+    if(daScaricare.length){
+      try{
+        for(let i = 0; i < daScaricare.length; i += 200){ // a blocchi: la filter in URL ha un limite di lunghezza
+          const filtro = daScaricare.slice(i, i + 200).map(id => 'id = "' + id + '"').join(" || ");
+          let pagina = 1;
+          while(true){
+            const r = await fetch(PB_URL + "/api/collections/schede/records?sort=-created&perPage=200&page=" + pagina + "&filter=" + encodeURIComponent(filtro), {headers:{Authorization:"Bearer " + pb.authStore.token}});
+            if(!r.ok) throw new Error("HTTP " + r.status);
+            const j = await r.json();
+            serverRecs = serverRecs.concat(j.items || []);
+            if((j.items || []).length < 200) break;
+            pagina++;
+            if(pagina > 50) break;
+          }
+        }
+      }catch(e){
+        console.warn("sync pull full", e);
+        syncErrore("download", e);
+        return;
+      }
+    }
     const server = new Map();
     const illeggibili = new Set(); // record presenti sul server ma con dati non parsabili: NON sono cancellazioni
     serverRecs.forEach(rec => {
@@ -2875,7 +2917,8 @@ async function syncTutto(){
         if(!parsed || typeof parsed !== "object"){ illeggibili.add(rec.id); return; }
         parsed.sid = rec.id;
         server.set(rec.id, parsed);
-      }catch(e){ illeggibili.add(rec.id); }
+        nuovoMemo[rec.id] = {u: rec.updated, a: (parsed.aggiornata || "")};
+      }catch(e){ illeggibili.add(rec.id); nuovoMemo[rec.id] = {u: rec.updated}; }
     });
     // indice id-locale → record server (per adottare copie esistenti invece di duplicare)
     const serverByLocal = new Map();
@@ -2895,13 +2938,15 @@ async function syncTutto(){
         try{
           const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
           s.sid = rec.id;
+          nuovoMemo[rec.id] = {u: rec.updated, a: (s.aggiornata || "")};
         }catch(e){ console.warn("sync push", e); errori.push(e); }
         risultato.push(s);
         continue;
       }
       const srv = server.get(s.sid);
       if(!srv){
-        if(illeggibili.has(s.sid)){ risultato.push(s); continue; } // esiste sul server ma non leggibile: tieni la copia locale
+        if(illeggibili.has(s.sid)){ nuovoMemo[s.sid] = {u: light.get(s.sid)}; risultato.push(s); continue; } // esiste sul server ma non leggibile: tieni la copia locale
+        if(light.has(s.sid)){ nuovoMemo[s.sid] = memo[s.sid]; risultato.push(s); visti.add(s.sid); continue; } // invariata dall'ultima sync: la copia locale è già identica, zero download
         if(cancellate.indexOf(s.sid) >= 0) continue; // eliminata da un altro dispositivo: toglila anche qui
         // il record manca sul server: se esiste già una copia con lo stesso id locale, ADOTTALA invece di duplicare
         const copie = serverByLocal.get(String(s.id)) || [];
@@ -2910,8 +2955,14 @@ async function syncTutto(){
           s.sid = adottabile;
           visti.add(adottabile);
           if(s.fotoCache && !s.foto){ const f = await ripristinaFotoScheda(s); if(f) s.foto = f; }
+          if(s.fotoCache && !s.foto){
+            // foto non recuperabile e assente sul server: spingere cancellerebbe le foto → salta e segnala in diagnostica
+            fotoBloccati.push((nomeVino(s) || "scheda") + (s.annata ? " " + s.annata : ""));
+            risultato.push(s); continue;
+          }
           try{
-            await pb.collection("schede").update(adottabile, {dati: JSON.stringify(s)});
+            const recAgg = await pb.collection("schede").update(adottabile, {dati: JSON.stringify(s)});
+            nuovoMemo[adottabile] = {u: recAgg.updated, a: (s.aggiornata || "")};
           }catch(e){ console.warn("sync update", e); errori.push(e); }
           risultato.push(s);
           continue;
@@ -2925,18 +2976,27 @@ async function syncTutto(){
       visti.add(s.sid);
       if((srv.aggiornata || "") > (s.aggiornata || "")){
         // il server ha la versione più recente: adottala
+        nuovoMemo[s.sid] = {u: light.get(s.sid), a: (srv.aggiornata || "")};
         risultato.push(srv);
       }else if((s.aggiornata || "") > (srv.aggiornata || "")){
         // la copia locale è più recente: recupera la foto (un getOne, solo ora) e spingila
         if(s.fotoCache && !s.foto){ const f = await ripristinaFotoScheda(s); if(f) s.foto = f; }
+        if(s.fotoCache && !s.foto){
+          // foto non recuperabile e assente sul server: spingere cancellerebbe le foto → salta e segnala in diagnostica
+          fotoBloccati.push((nomeVino(s) || "scheda") + (s.annata ? " " + s.annata : ""));
+          // niente memo: al giro successivo il record viene riscaricato e il recupero foto riprovato (rete transitoria); se il blocco è permanente resta segnalato in diagnostica
+          risultato.push(s); continue;
+        }
         try{
-          await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
+          const recAgg = await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
+          nuovoMemo[s.sid] = {u: recAgg.updated, a: (s.aggiornata || "")};
         }catch(e){
           console.warn("sync update", e); errori.push(e);
         }
         risultato.push(s);
       }else{
         // timestamp identici: già allineate, nessun traffico verso il server
+        nuovoMemo[s.sid] = {u: light.get(s.sid), a: (s.aggiornata || "")};
         risultato.push(s);
       }
     }
@@ -2972,6 +3032,8 @@ async function syncTutto(){
       }
     }
     store(risultato);
+    storeSyncMemo(nuovoMemo);
+    storeFotoBloccati(fotoBloccati);
     const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
     if(errori.length) syncErrore("caricamento schede", errori[0]);
     else syncMsg("☁️ aggiornato alle " + ora, true);
@@ -3118,7 +3180,8 @@ function esportaDiagnostica(){
         fotoCache: !!s.fotoCache,
         aggiornata: s.aggiornata || null
       })),
-      tombe: loadDel()
+      tombe: loadDel(),
+      fotoBloccati: loadFotoBloccati()
     };
     const blob = new Blob([JSON.stringify(info, null, 2)], {type: "application/json"});
     const u = URL.createObjectURL(blob);
