@@ -217,10 +217,10 @@
 <body>
 
 <header>
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;vertical-align:top;">1.5.17</span>
+      <span class="ver" style="margin-left:0;vertical-align:top;">1.5.18</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -255,7 +255,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.17</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.18</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -3360,13 +3360,7 @@ function dopoLogin(){
   const nome = m.name || m.email || "Utente";
   document.getElementById("userName").textContent = nome;
   document.getElementById("userMail").textContent = m.email || "";
-  let av = "";
-  if(m.avatar) av = PB_URL + "/api/files/" + m.collectionId + "/" + m.id + "/" + m.avatar;        // campo file "avatar" su PocketBase
-  else if(m.meta && m.meta.avatarUrl) av = m.meta.avatarUrl;                                       // avatar di Google OAuth
-  const avEl = document.getElementById("userAvatar");
-  document.getElementById("userFallback").style.display = av ? "none" : "";
-  avEl.style.display = av ? "" : "none";
-  if(av) avEl.src = av;
+  caricaAvatarUtente(m);
   aggiornaMenuUtente();
   const deg = document.getElementById("degustatore");
   if(deg && !deg.value.trim()) deg.value = m.name || "";
@@ -3463,6 +3457,32 @@ function chiudiUserMenu(){
   const m = document.getElementById("userMenu");
   if(m) m.style.display = "none";
 }
+async function caricaAvatarUtente(m){
+  const avEl = document.getElementById("userAvatar");
+  const fb = document.getElementById("userFallback");
+  let mostrato = false;
+  if(m && m.avatar){
+    // il file su PocketBase e protetto dalla View rule della collection: lo scarichiamo CON autenticazione
+    try{
+      const r = await fetch(PB_URL + "/api/files/" + m.collectionId + "/" + m.id + "/" + m.avatar, {headers:{Authorization:"Bearer " + pb.authStore.token}});
+      if(r.ok){
+        const b = await r.blob();
+        const rd = new FileReader();
+        rd.onload = function(){ avEl.src = rd.result; avEl.style.display = ""; fb.style.display = "none"; };
+        rd.readAsDataURL(b);
+        mostrato = true;
+      }
+    }catch(e){}
+  }
+  if(!mostrato && m && m.meta && m.meta.avatarUrl){   // avatar pubblico di Google OAuth
+    avEl.src = m.meta.avatarUrl;
+    avEl.style.display = "";
+    fb.style.display = "none";
+    mostrato = true;
+  }
+  if(!mostrato){ avEl.style.display = "none"; fb.style.display = ""; }
+}
+
 async function cambiaFotoProfilo(){
   const m = pb && pb.authStore.model;
   if(!m) return;
@@ -3479,12 +3499,7 @@ async function cambiaFotoProfilo(){
         invio = new File([blob], "avatar.jpg", {type: "image/jpeg"});
       }
       const rec = await pb.collection("users").update(m.id, {avatar: invio});
-      const avEl = document.getElementById("userAvatar");
-      const fb = document.getElementById("userFallback");
-      if(rec && rec.avatar){
-        avEl.src = PB_URL + "/api/files/" + rec.collectionId + "/" + rec.id + "/" + rec.avatar;
-        avEl.style.display = ""; fb.style.display = "none";
-      }
+      await caricaAvatarUtente(rec);
       chiudiUserMenu();
       alert("Foto profilo aggiornata!");
     }catch(e){
