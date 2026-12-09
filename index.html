@@ -49,7 +49,7 @@
   .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
   label{display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px;}
   input, select, textarea{
-    width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px;
+    width:100%; min-width:0; max-width:100%; box-sizing:border-box; padding:11px 12px; border:1px solid var(--line); border-radius:10px;
     font-size:16px; background:#fdfbf9; color:var(--text);
   }
   input:focus, select:focus, textarea:focus{outline:2px solid var(--wine); border-color:transparent;}
@@ -215,7 +215,7 @@
 <body>
 
 <header>
-  <h1>🍷 Schede AIS <span class="ver">1.5.9</span></h1>
+  <h1>🍷 Schede AIS <span class="ver">1.5.10</span></h1>
   <div id="userChip" style="display:none;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;text-align:right;max-width:62vw;">
     <div style="position:relative;">
       <button id="userMenuBtn" onclick="toggleUserMenu(event)" title="Menu utente" style="border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">
@@ -243,7 +243,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.9</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.10</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -298,7 +298,8 @@
         </div>
       </div>
       <div><label>Titolo alc. %</label><select id="titolo"><option value="">—</option></select></div>
-      <div style="grid-column:1/-1;"><label>Prezzo (€) e riferimento</label><div style="display:flex;gap:6px;"><input id="prezzo" type="number" step="0.01" min="0" placeholder="0.00" style="flex:1;min-width:0;"><select id="prezzoTipo" style="flex:2;min-width:0;"><option value="">— riferimento prezzo —</option><option>Bottiglia in cantina</option><option>Bottiglia in negozio</option><option>Bottiglia in enoteca</option><option>Bottiglia al ristorante</option><option>Calice in cantina</option><option>Calice in enoteca</option><option>Calice al ristorante</option></select></div></div>
+      <div><label>Prezzo (€)</label><input id="prezzo" type="number" step="0.01" min="0" placeholder="0.00"></div>
+      <div><label>Riferimento</label><select id="prezzoTipo"><option value="">—</option><option>Bottiglia in cantina</option><option>Bottiglia in negozio</option><option>Bottiglia in enoteca</option><option>Bottiglia al ristorante</option><option>Calice in cantina</option><option>Calice in enoteca</option><option>Calice al ristorante</option></select></div>
       <div><label>Cantina</label><input id="cantina" placeholder="es. Antinori"></div>
       <div><label>Nome di fantasia vino</label><input id="nomeFantasia" placeholder="es. Tignanello"></div>
       <div style="grid-column:1/-1;"><label>Foto bottiglia (puoi selezionarne più di una)</label><input id="foto" type="file" accept="image/*" multiple></div>
@@ -2328,7 +2329,7 @@ function thumbScheda(s){
 }
 
 /* ---- filtri dello storico (blocco collassabile) ---- */
-let filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
+let filtri = {testo:"", descrittori:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
 /* paginazione dello storico: 25/pagina di default, scelta tra 10/25/50/100 (persistita) */
 let paginaCorrente = 1;
 let perPagina = (function(){ const n = parseInt(localStorage.getItem("ais_per_pagina") || "25", 10); return [10,25,50,100].indexOf(n) >= 0 ? n : 25; })();
@@ -2382,6 +2383,7 @@ function assicuraBarraFiltri(){
       '<input id="fTesto" placeholder="Cerca denominazione o cantina…" oninput="filtri.testo=this.value;mostraSugFiltro();aggiornaListaDaFiltri()" onblur="setTimeout(function(){var b=document.getElementById(\'fSug\');if(b)b.style.display=\'none\';},150)">' +
       '<div id="fSug" style="display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;background:#fff;border:1px solid #e5ddd5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:60;overflow:hidden;"></div>' +
     '</div>' +
+    '<input id="fDesc" placeholder="Cerca nei descrittori…" oninput="filtri.descrittori=this.value;aggiornaListaDaFiltri()">' +
     '<select id="fCan" onchange="filtri.cantina=this.value;aggiornaListaDaFiltri()"></select>' +
     '<select id="fDeg" onchange="filtri.degustatore=this.value;aggiornaListaDaFiltri()"></select>' +
     '<select id="fTip" onchange="filtri.tipologia=this.value;aggiornaListaDaFiltri()"></select>' +
@@ -2421,8 +2423,8 @@ function applicaSugFiltro(v){
   aggiornaLista();
 }
 function azzeraFiltri(){
-  filtri = {testo:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
-  ["fTesto","fCan","fDeg","fTip","fAnn","fLuo","fVot","fReg","fDisc"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
+  filtri = {testo:"", descrittori:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
+  ["fTesto","fDesc","fCan","fDeg","fTip","fAnn","fLuo","fVot","fReg","fDisc"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
   const box = document.getElementById("fSug");
   if(box) box.style.display = "none";
   paginaCorrente = 1;
@@ -2467,6 +2469,14 @@ function schedaFiltrata(s){
   if(parole.length){
     const hay = ((s.denominazione || "") + " " + (s.cantina || "") + " " + (s.nomeFantasia || "")).toLowerCase();
     for(const p of parole){ if(hay.indexOf(p) < 0) return false; }
+  }
+  if(filtri.descrittori){
+    const q = filtri.descrittori.trim().toLowerCase();
+    if(q){
+      const d = s.descrittori || {};
+      const hay = Object.keys(d).map(function(k){ return k + " " + (d[k] || []).join(" "); }).join(" ").toLowerCase();
+      if(hay.indexOf(q) < 0) return false;
+    }
   }
   if(filtri.regione){
     const regs = DENOM_TO_REGIONS[String(s.denominazione || "").trim().toLowerCase()] || [];
