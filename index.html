@@ -80,11 +80,20 @@
   .btn-danger{background:#fbeaea; color:#a33;}
   .saved-item{
     background:var(--card); border-radius:12px; padding:14px; margin-bottom:10px;
-    display:flex; gap:12px; align-items:center; box-shadow:0 1px 4px rgba(0,0,0,.07);
+    box-shadow:0 1px 4px rgba(0,0,0,.07);
   }
+  .saved-item .riga{display:flex; gap:12px; align-items:flex-start; cursor:pointer;}
+  .saved-item .rigadx{display:flex; align-items:center; gap:8px; flex:none; align-self:flex-start; margin-top:1px;}
+  .saved-item .punti-badge{background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;}
+  .saved-item .chev{width:26px;height:26px;border:1px solid #e5ddd5;border-radius:8px;background:#faf7f3;color:#8a7a72;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;}
+  .saved-item .barra{display:none; margin-top:10px; padding-top:10px; border-top:1px solid #eee5dd; grid-template-columns:repeat(4,1fr); gap:6px;}
+  .saved-item.espansa .barra{display:grid;}
+  .saved-item .barra button{border:1px solid #e5ddd5;background:#fdfaf7;border-radius:10px;padding:8px 2px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;color:#3a2b30;line-height:1.2;}
+  .saved-item .barra button.danger{color:#c8484f;border-color:#ecc9cc;}
+  .saved-item .riga .sub{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .saved-item img{width:54px; height:72px; object-fit:cover; border-radius:8px; flex:0 0 auto;}
   .saved-item .info{flex:1; min-width:0;}
-  .saved-item .info b{display:block; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .saved-item .info b{display:block; font-size:15px; line-height:1.25; margin-bottom:2px;}
   /* il tab storico occupa solo il suo spazio: i tab scheda condividono il resto e il nome può allungarsi */
   #tabStorico{flex:0 0 auto;}
   .tab{flex:1 1 0;}
@@ -220,7 +229,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.20</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.22</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -255,8 +264,8 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.20</span></h2>
-    <p class="login-sub">Accedi per salvare le tue schede sul tuo NAS<br>e ritrovarle da qualsiasi dispositivo.</p>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.22</span></h2>
+    <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;text-align:left;">
@@ -2359,6 +2368,11 @@ function thumbScheda(s){
 /* ---- filtri dello storico (blocco collassabile) ---- */
 let filtri = {testo:"", descrittori:"", degustatore:"", tipologia:"", annata:"", luogo:"", voto:"", cantina:"", disciplinare:"", regione:""};
 /* paginazione dello storico: 25/pagina di default, scelta tra 10/25/50/100 (persistita) */
+let schedaEspansa = null;
+function toggleEspandiRiga(id){
+  schedaEspansa = (String(schedaEspansa) === String(id)) ? null : id;
+  aggiornaLista();
+}
 let paginaCorrente = 1;
 let perPagina = (function(){ const n = parseInt(localStorage.getItem("ais_per_pagina") || "25", 10); return [10,25,50,100].indexOf(n) >= 0 ? n : 25; })();
 /* mappa inversa: denominazione ufficiale (minuscola) -> regioni, per il filtro regione */
@@ -2555,29 +2569,30 @@ function aggiornaLista(){
     const sez = sezioniDi(s);
     const stampabile = sez.punti || sez.desc;
     return `
-    <div class="saved-item">
-      ${thumbScheda(s)}
-      <div class="info">
-        <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:3px;">
-          <div style="flex:1;min-width:0;">
-            <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
-            <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo + (s.prezzoTipo ? " (" + s.prezzoTipo.toLowerCase() + ")" : "") : ""].filter(Boolean).join(" · ")}</div>
-          </div>
-          <span style="display:flex;align-items:center;gap:5px;flex:none;">
-            <button onclick="carica('${s.id}')" title="Apri e modifica">✏️</button>
-            ${stampabile ? `<button onclick="stampa('${s.id}')" title="Stampa / PDF">🖨️</button>` : ""}
-            <button onclick="condividiScheda('${s.id}')" title="Condividi con un altro utente">📤</button>
-            <button onclick="elimina('${s.id}')" title="Elimina">🗑</button>
-            ${s.punteggio ? `<span title="Punteggio valutazione a punti" style="background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;flex:none;align-self:center;">${s.punteggio}</span>` : ""}
-          </span>
+    <div class="saved-item${String(schedaEspansa) === String(s.id) ? " espansa" : ""}">
+      <div class="riga" onclick="toggleEspandiRiga('${s.id}')" title="Tocca per le azioni">
+        ${thumbScheda(s)}
+        <div class="info">
+          <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
+          <small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>
+          <div class="sub">${[s.degustatore, s.luogo, fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo + (s.prezzoTipo ? " (" + s.prezzoTipo.toLowerCase() + ")" : "") : ""].filter(Boolean).join(" · ")}</div>
         </div>
+        <div class="rigadx">
+          ${s.punteggio ? `<span title="Punteggio valutazione a punti" class="punti-badge">${s.punteggio}</span>` : ""}
+          <span class="chev">${String(schedaEspansa) === String(s.id) ? "▴" : "▾"}</span>
+        </div>
+      </div>
+      <div class="barra">
+        <button type="button" onclick="event.stopPropagation();carica('${s.id}')" title="Apri e modifica">✏️ <span>Modifica</span></button>
+        ${stampabile ? `<button type="button" onclick="event.stopPropagation();stampa('${s.id}')" title="Stampa / PDF">🖨️ <span>Stampa</span></button>` : `<span class="barra-vuota"></span>`}
+        <button type="button" onclick="event.stopPropagation();condividiScheda('${s.id}')" title="Condividi con un altro utente">📤 <span>Condividi</span></button>
+        <button type="button" class="danger" onclick="event.stopPropagation();elimina('${s.id}')" title="Elimina">🗑 <span>Elimina</span></button>
       </div>
     </div>`;
   }).join("") + paginazioneHTML(a.length, pagineTotali);
 }
 
-function aggiornaListaDaFiltri(){ paginaCorrente = 1; aggiornaLista(); }
+function aggiornaListaDaFiltri(){ paginaCorrente = 1; schedaEspansa = null; aggiornaLista(); }
 
 function paginazioneHTML(totale, pagineTotali){
   const stileSel = 'padding:6px 8px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;';
@@ -2600,8 +2615,8 @@ function paginazioneHTML(totale, pagineTotali){
     btnSucc + '</div>' +
     '<div style="margin:2px 0 4px;">' + selettore + '</div>';
 }
-function cambiaPagina(d){ paginaCorrente += d; aggiornaLista(); }
-function cambiaPerPagina(n){
+function cambiaPagina(d){ paginaCorrente += d; schedaEspansa = null; aggiornaLista(); }
+function cambiaPerPagina(n){ schedaEspansa = null;
   perPagina = [10,25,50,100].indexOf(parseInt(n, 10)) >= 0 ? parseInt(n, 10) : 25;
   try{ localStorage.setItem("ais_per_pagina", perPagina); }catch(e){}
   paginaCorrente = 1;
@@ -3090,7 +3105,7 @@ async function condividiScheda(id){
   if(!s) return;
   const email = prompt("Email dell'utente con cui condividere questa scheda:");
   if(email === null) return;
-  const em = email.trim();
+  const em = email.trim().toLowerCase();   // normalizzata: il confronto con la regola PB e case-insensitive per costruzione
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ alert("Inserisci un'email valida."); return; }
   const m = pb.authStore.model;
   const clone = JSON.parse(JSON.stringify(s));
