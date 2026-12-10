@@ -225,15 +225,23 @@
   #btnGoogle:disabled{opacity:.6;}
   #loginMsg{font-size:12px;color:#e8a0a8;margin:12px 0 0;min-height:14px;}
   .login-card a{color:#b9a89f;font-size:12px;}
-</style>
-</head>
+
+/* dialogo di conferma non bloccante (sostituisce confirm() bloccante) */
+#ovlConf{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:20px;}
+#ovlConf .cardConf{background:#fff;border-radius:14px;max-width:420px;width:100%;padding:18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);}
+#ovlConf .msgConf{white-space:pre-line;font-size:14px;line-height:1.45;margin-bottom:16px;max-height:60vh;overflow:auto;}
+#ovlConf .btnsConf{display:flex;gap:10px;}
+#ovlConf .btnsConf button{flex:1;padding:10px;border-radius:10px;border:1px solid #d8cfc6;font-size:14px;cursor:pointer;background:#f5efe9;}
+#ovlConf .btnsConf button.pri{background:#7b1e26;color:#fff;border-color:#7b1e26;}
+#ovlConf .btnsConf button.dangerC{color:#b3261e;}
+</style></head>
 <body>
 
 <header>
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.0</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.5</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -268,7 +276,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.0</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.5</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -283,6 +291,7 @@
     <p id="loginMsg"></p>
     <div id="loginInfo" style="font-size:11px;color:#8a7a72;margin-top:8px;min-height:14px;"></div>
     <a href="#" onclick="usaOffline();return false;">Continua solo su questo dispositivo</a>
+    <p style="font-size:10px;color:#8a7a72;margin-top:16px;line-height:1.45;">Privacy: le schede sono salvate sul tuo server personale (PocketBase) e nella memoria di questo dispositivo. Il pulsante 📍 converte le coordinate in indirizzo tramite OpenStreetMap (Nominatim): solo in quel caso le coordinate GPS lasciano il dispositivo.</p>
   </div>
 </div>
 
@@ -801,7 +810,7 @@ function renderChips(fam){
   const k = famKey(fam);
   const el = document.getElementById("chips_" + k);
   if(el) el.innerHTML = (descSel[fam] || []).map((s, i) =>
-    `<span class="chip">${s} <b onclick="removeSub('${fam}',${i})">×</b></span>`).join("");
+    `<span class="chip">${esc(s)} <b onclick="removeSub('${fam}',${i})">×</b></span>`).join("");
   const sc = document.getElementById("subchips_" + k);
   if(sc) sc.querySelectorAll(".subchip").forEach(c =>
     c.classList.toggle("on", (descSel[fam] || []).indexOf(c.dataset.v) >= 0));
@@ -1874,7 +1883,7 @@ function raccogli(){
     s.fotoCache = true;
   }else{
     // foto non in memoria (strippata o in caricamento): preserva il flag dalla copia salvata
-    const orig = load().find(x => String(x.id) === String(s.id));
+    const orig = load().find(x => String(x.id) === String(editingId || s.id));
     s.fotoCache = !fotoRimossaManuale && !!(orig && orig.fotoCache);
   }
   return s;
@@ -1955,19 +1964,26 @@ function valida(){
 
 let editingId = null;
 
+function alertSalvataggioFallito(){
+  alert("⚠️ Salvataggio NON riuscito: spazio di archiviazione esaurito su questo dispositivo.\n\nLa scheda NON è stata salvata: non chiudere il tab, i dati restano sullo schermo. Elimina da «Le mie schede» le schede con foto vecchie o grandi, poi riprova.");
+}
 function salvaScheda(){
   if(!valida()) return;
   if(!sezioneCompilata("punti") && !sezioneCompilata("desc"))
     if(!confirm("Nessuna delle due schede è compilata: salvare SOLO i dati generali?")) return;
   const s = raccogli();
+  if(fotoLista.some(Boolean) && !utenteVerificato()){
+    if(!confirm("Le foto restano su QUESTO dispositivo finché l'email non è verificata e occupano spazio (quota 5 MB di Safari).\n\nVerifica l'email dal menu utente (✉️ Reinvia email di verifica) per sincronizzarle e liberare spazio.\n\nSalvare comunque con le foto?")) return;
+  }
   if(editingId){
-    const old = load().find(x => x.id === editingId);
+    const old = load().find(x => String(x.id) === String(editingId));
     const cambiati = old ? CAMPI_NUOVA_SCHEDA.filter(k => (old[k] || "") !== (s[k] || "")) : [];
     const fN = forzaNuova, fA = forzaAggiorna;
     forzaNuova = false; forzaAggiorna = false;
     if((cambiati.length && !fA) || fN){
       // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
-      const a = load(); a.unshift(s); store(a);
+      const a = load(); a.unshift(s);
+      if(!store(a)){ alertSalvataggioFallito(); return; }
       syncTutto();
       exitEdit();
       aggiornaLista();
@@ -1977,14 +1993,15 @@ function salvaScheda(){
       s.id = editingId;
       s.sid = old ? old.sid : null;
       s.salvata = old ? old.salvata : s.salvata;  // data e ora originali restano
-      store(load().map(x => x.id === editingId ? s : x));
+      if(!store(load().map(x => String(x.id) === String(editingId) ? s : x))){ alertSalvataggioFallito(); return; }
       syncTutto();
       exitEdit();
       aggiornaLista();
       alert("Scheda aggiornata ✔");
     }
   } else {
-    const a = load(); a.unshift(s); store(a);
+    const a = load(); a.unshift(s);
+    if(!store(a)){ alertSalvataggioFallito(); return; }
     syncTutto();
     aggiornaLista();
     alert("Scheda salvata ✔");
@@ -2155,7 +2172,7 @@ function pdfTabellaPunti(s){
   h += `<tr class="totrow"><td>PUNTEGGIO TOTALE</td><td colspan="${VOTI.length + 1}"></td></tr>`;
   h += `<tr><td class="grp">VALORE A COLONNA PIENA (SOLO PER IL CALCOLO RAPIDO)</td>` +
     VOTI.map(v => `<td class="cx">${parseFloat(v)*10}</td>`).join("") +
-    `<td class="cx" style="color:#000; font-weight:bold; font-size:12px;">${s.punteggio}</td></tr>`;
+    `<td class="cx" style="color:#000; font-weight:bold; font-size:12px;">${esc(s.punteggio)}</td></tr>`;
   return h;
 }
 
@@ -2168,7 +2185,7 @@ function descrittoriTesto(s){
 function pdfSezione(titolo, target, s){
   let rows = "";
   DESC[target].forEach(([id,l]) => {
-    const v = id === "descrittori" ? descrittoriTesto(s) : (s[id] || "");
+    const v = id === "descrittori" ? descrittoriTesto(s) : esc(s[id] || "");
     if(!v || v === "—") return;
     rows += `<tr><td>${l}</td><td>${v}</td></tr>`;
   });
@@ -2217,7 +2234,7 @@ function stampa(id){
 
 function scegliStampa(tipo){
   document.getElementById("printModal").classList.remove("open");
-  const s = load().find(x => x.id === stampaId);
+  const s = load().find(x => String(x.id) === String(stampaId));
   if(s) eseguiStampa(s, tipo);
 }
 
@@ -2426,7 +2443,11 @@ function thumbScheda(s){
         const arr = fotoArray(f);
         if(arr.length){
           fotoMemoria[String(s.id)] = arr[0];
-          aggiornaLista();
+          // aggiorna SOLO la miniatura di questa riga (niente ridisegno di tutta la lista)
+          const row = document.querySelector('.saved-item[data-id="' + String(s.id).replace(/[^\w-]/g, "") + '"]');
+          const img = row ? row.querySelector("img") : null;
+          if(img) img.src = arr[0];
+          else aggiornaLista();
         }
       });
     }
@@ -2547,7 +2568,7 @@ function azzeraFiltri(){
 function valorDistinct(campo){
   const visti = {}, out = [];
   load().forEach(s => {
-    const v = (s[campo] || "").trim();
+    const v = String(s[campo] == null ? "" : s[campo]).trim();
     if(v && !visti[v]){ visti[v] = true; out.push(v); }
   });
   return out.sort((x, y) => x.localeCompare(y, "it"));
@@ -2581,14 +2602,14 @@ function popolaFiltri(){
 function schedaFiltrata(s){
   const parole = filtri.testo.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if(parole.length){
-    const hay = ((s.denominazione || "") + " " + (s.cantina || "") + " " + (s.nomeFantasia || "")).toLowerCase();
+    const hay = (String(s.denominazione || "") + " " + String(s.cantina || "") + " " + String(s.nomeFantasia || "")).toLowerCase();
     for(const p of parole){ if(hay.indexOf(p) < 0) return false; }
   }
   if(filtri.descrittori){
     const q = filtri.descrittori.trim().toLowerCase();
     if(q){
       const d = s.descrittori || {};
-      const hay = Object.keys(d).map(function(k){ return k + " " + (d[k] || []).join(" "); }).join(" ").toLowerCase();
+      const hay = Object.keys(d).map(function(k){ return k + " " + (Array.isArray(d[k]) ? d[k] : []).join(" "); }).join(" ").toLowerCase();
       if(hay.indexOf(q) < 0) return false;
     }
   }
@@ -2600,11 +2621,11 @@ function schedaFiltrata(s){
     const den = String(s.denominazione || "").trim().toLowerCase();
     if(den !== filtri.disciplinare.toLowerCase()) return false;
   }
-  if(filtri.cantina && (s.cantina || "").trim() !== filtri.cantina) return false;
-  if(filtri.degustatore && (s.degustatore || "").trim() !== filtri.degustatore) return false;
-  if(filtri.tipologia && (s.tipologia || "").trim() !== filtri.tipologia) return false;
-  if(filtri.annata && (s.annata || "").trim() !== filtri.annata) return false;
-  if(filtri.luogo && (s.luogo || "").trim() !== filtri.luogo) return false;
+  if(filtri.cantina && String(s.cantina || "").trim() !== filtri.cantina) return false;
+  if(filtri.degustatore && String(s.degustatore || "").trim() !== filtri.degustatore) return false;
+  if(filtri.tipologia && String(s.tipologia || "").trim() !== filtri.tipologia) return false;
+  if(filtri.annata && String(s.annata || "").trim() !== filtri.annata) return false;
+  if(filtri.luogo && String(s.luogo || "").trim() !== filtri.luogo) return false;
   if(filtri.voto === "nv"){
     if(String(s.punteggio || "").trim() !== "") return false;
   }else if(filtri.voto){
@@ -2637,17 +2658,18 @@ function aggiornaLista(){
   el.innerHTML = visibili.map(s => {
     const sez = sezioniDi(s);
     const stampabile = sez.punti || sez.desc;
+    const idSafe = esc(String(s.id));
     return `
-    <div class="saved-item${String(schedaEspansa) === String(s.id) ? " espansa" : ""}">
-      <div class="riga" onclick="toggleEspandiRiga('${s.id}')" title="Tocca per le azioni">
+    <div class="saved-item${String(schedaEspansa) === String(s.id) ? " espansa" : ""}" data-id="${idSafe}">
+      <div class="riga" onclick="toggleEspandiRiga('${idSafe}')" title="Tocca per le azioni">
         ${thumbScheda(s)}
         <div class="info">
-          <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
-          <div class="annata-row"><small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>${s.punteggio ? `<span title="Punteggio valutazione a punti" class="punti-badge" style="margin-left:auto;">${s.punteggio}</span>` : ""}</div>
+          <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => String(x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
+          <div class="annata-row"><small>${esc([s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—")}</small>${s.punteggio ? `<span title="Punteggio valutazione a punti" class="punti-badge" style="margin-left:auto;">${esc(s.punteggio)}</span>` : ""}</div>
           <div class="meta-row">
             <div style="flex:1;min-width:0;">
-              <div class="sub">${[s.degustatore, s.luogo].filter(Boolean).join(" · ")}</div>
-              <div class="sub">${[fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo + (s.prezzoTipo ? " (" + s.prezzoTipo.toLowerCase() + ")" : "") : ""].filter(Boolean).join(" · ")}</div>
+              <div class="sub">${esc([s.degustatore, s.luogo].filter(Boolean).join(" · "))}</div>
+              <div class="sub">${esc([fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo + (s.prezzoTipo ? " (" + String(s.prezzoTipo).toLowerCase() + ")" : "") : ""].filter(Boolean).join(" · "))}</div>
             </div>
             <div class="rigadx">
               <span class="chev">${String(schedaEspansa) === String(s.id) ? "▴" : "▾"}</span>
@@ -2656,10 +2678,10 @@ function aggiornaLista(){
         </div>
       </div>
       <div class="barra">
-        <button type="button" onclick="event.stopPropagation();carica('${s.id}')" title="Apri e modifica">✏️ <span>Modifica</span></button>
-        ${stampabile ? `<button type="button" onclick="event.stopPropagation();stampa('${s.id}')" title="Stampa / PDF">🖨️ <span>Stampa</span></button>` : `<span class="barra-vuota"></span>`}
-        <button type="button" onclick="event.stopPropagation();condividiScheda('${s.id}')" title="Condividi con un altro utente">📤 <span>Condividi</span></button>
-        <button type="button" class="danger" onclick="event.stopPropagation();elimina('${s.id}')" title="Elimina">🗑 <span>Elimina</span></button>
+        <button type="button" onclick="event.stopPropagation();carica('${idSafe}')" title="Apri e modifica">✏️ <span>Modifica</span></button>
+        ${stampabile ? `<button type="button" onclick="event.stopPropagation();stampa('${idSafe}')" title="Stampa / PDF">🖨️ <span>Stampa</span></button>` : `<span class="barra-vuota"></span>`}
+        <button type="button" onclick="event.stopPropagation();condividiScheda('${idSafe}')" title="Condividi con un altro utente">📤 <span>Condividi</span></button>
+        <button type="button" class="danger" onclick="event.stopPropagation();elimina('${idSafe}')" title="Elimina">🗑 <span>Elimina</span></button>
       </div>
     </div>`;
   }).join("") + paginazioneHTML(a.length, pagineTotali);
@@ -3190,29 +3212,111 @@ async function condividiScheda(id){
   const clone = JSON.parse(JSON.stringify(s));
   delete clone.sid; delete clone.foto; delete clone.fotoCache;   // la copia e nuova: nessun legame col record originale
   try{
-    await pb.collection("condivisioni").create({email: em, dati: JSON.stringify(clone), mittente: (m.name || m.email || "")});
-    alert("Scheda condivisa con " + em + "!\n\nSe l'email corrisponde a un utente registrato, la trovera tra le condivisioni da approvare alla prossima sincronizzazione.");
+    await pb.collection("condivisioni").create({email: em, dati: JSON.stringify(clone), mittente: (m.name || m.email || ""), mittenteEmail: (m.email || "")});
+    alert("Scheda condivisa con " + em + "!\n\nSe l'email corrisponde a un utente registrato, la troverà tra le condivisioni da approvare alla prossima sincronizzazione.");
   }catch(e){
     alert("Condivisione non riuscita: " + (e && e.message ? e.message : e) + "\n\nServe la collection 'condivisioni' su PocketBase (vedi documentazione del progetto).");
   }
 }
 
+/* ---- normalizzazione schede da fonti esterne (condivisioni, pull server):
+      whitelist dei campi + coercizione a tipi sicuri: una scheda malformata non può rompere la lista ---- */
+function normalizzaScheda(s){
+  if(!s || typeof s !== "object" || Array.isArray(s)) return null;
+  const o = {};
+  const str = v => (v == null) ? "" : String(v);
+  o.id = str(s.id).replace(/[^\w-]/g, "") || nuovoId();
+  if(s.sid != null) o.sid = str(s.sid);
+  o.salvata = str(s.salvata);
+  o.aggiornata = str(s.aggiornata);
+  CAMPI_GENERALI.forEach(k => o[k] = str(s[k]));
+  PUNTI.forEach(g => g.voci.forEach(([id]) => o[id] = str(s[id])));
+  Object.keys(DESC).forEach(t => {
+    DESC[t].forEach(([id]) => { o[id] = str(s[id]); });
+    o["note_" + t] = str(s["note_" + t]);
+  });
+  o.descrittori = {};
+  if(s.descrittori && typeof s.descrittori === "object" && !Array.isArray(s.descrittori)){
+    Object.keys(s.descrittori).forEach(k => {
+      const v = s.descrittori[k];
+      o.descrittori[str(k)] = Array.isArray(v) ? v.map(str).filter(x => x) : [];
+    });
+  }
+  o.punteggio = str(s.punteggio);
+  o.sezioni = {punti: !!(s.sezioni && s.sezioni.punti), desc: !!(s.sezioni && s.sezioni.desc)};
+  if(Array.isArray(s.foto)) o.foto = s.foto.filter(x => typeof x === "string" && x);
+  o.fotoCache = !!s.fotoCache;
+  return o;
+}
+
+/* dialogo non bloccante: non ferma il timer di sync come confirm() */
+function confermaAsync(testo){
+  return new Promise(function(res){
+    const ovl=document.getElementById("ovlConf"); if(!ovl){ res(confirm(testo)); return; }
+    ovl.querySelector(".msgConf").textContent=testo;
+    const b=ovl.querySelectorAll("button");
+    b[0].style.display="none"; b[1].style.display=""; b[1].textContent="Annulla"; b[2].style.display=""; b[2].textContent="OK";
+    ovl.style.display="flex";
+    const ok=function(){ pulisci(); res(true); };
+    const no=function(){ pulisci(); res(false); };
+    function pulisci(){ ovl.style.display="none"; b[0].onclick=null; b[1].onclick=null; b[2].onclick=null; }
+    b[1].onclick=no; b[2].onclick=ok;
+  });
+}
+function avvisaAsync(testo){
+  return new Promise(function(res){
+    const ovl=document.getElementById("ovlConf"); if(!ovl){ alert(testo); res(); return; }
+    ovl.querySelector(".msgConf").textContent=testo;
+    const b=ovl.querySelectorAll("button");
+    b[0].style.display="none"; b[1].style.display="none"; b[2].style.display=""; b[2].textContent="OK";
+    ovl.style.display="flex";
+    b[2].onclick=function(){ ovl.style.display="none"; b[2].onclick=null; res(); };
+  });
+}
+
+/* dialogo a 3 vie per le condivisioni: "accetta" | "rifiuta" (elimina l'invito) | "piutardi" (l'invito resta) */
+function confermaCondiviAsync(testo){
+  return new Promise(function(res){
+    const ovl=document.getElementById("ovlConf"); if(!ovl){ res(confirm(testo) ? "accetta" : "piutardi"); return; }
+    ovl.querySelector(".msgConf").textContent=testo;
+    const b=ovl.querySelectorAll("button");
+    b[0].style.display=""; b[0].textContent="Rifiuta ed elimina";
+    b[1].style.display=""; b[1].textContent="Non ora";
+    b[2].textContent="Accetta";
+    ovl.style.display="flex";
+    const fin=function(v){ ovl.style.display="none"; b[0].onclick=null; b[1].onclick=null; b[2].onclick=null; res(v); };
+    b[0].onclick=function(){ fin("rifiuta"); };
+    b[1].onclick=function(){ fin("piutardi"); };
+    b[2].onclick=function(){ fin("accetta"); };
+  });
+}
+
 async function gestisciCondivisioni(list){
   let accettate = 0;
+  const miaEmailLower = (pb.authStore.model && pb.authStore.model.email ? String(pb.authStore.model.email).toLowerCase() : "");
   for(const rec of list){
     let s = null;
     try{ s = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati; }catch(e){}
-    if(!s || typeof s !== "object"){ try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){} continue; }
-    const da = rec.mittente ? (" da " + rec.mittente) : "";
+    if(!s || typeof s !== "object" || Array.isArray(s)){ try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){} continue; }
+    s = normalizzaScheda(s) || {};
+    // difesa in profondità: ignora gli inviti che ho INVIATO io (destinatario diverso dalla mia email)
+    if(miaEmailLower && rec.mittenteEmail && String(rec.mittenteEmail).toLowerCase() === miaEmailLower
+       && (!rec.email || String(rec.email).toLowerCase() !== miaEmailLower)){ continue; }
+    const da = rec.mittenteEmail ? (" da " + String(rec.mittenteEmail)) : " da mittente non verificato";   // solo mittenteEmail (regola Create, non falsificabile); niente fallback al campo libero
     const descr = (nomeVino(s) || "scheda senza nome") + (s.annata ? " " + s.annata : "");
-    const ok = confirm("Condivisione" + da + "\n\n" + descr + "\n\nAccettare questa scheda? Diventera tua come se l'avessi creata tu (il degustatore resta " + (s.degustatore || "invariato") + ").\n\nOK = accetta   Annulla = rifiuta");
-    try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){}   // in ogni caso la richiesta si consuma
-    if(ok){
-      delete s.sid; delete s.foto; delete s.fotoCache;
-      s.id = nuovoId();
-      s.aggiornata = new Date().toISOString();
-      store(load().concat([s]));
+    const az = await confermaCondiviAsync("Condivisione" + da + "\n\n" + descr + "\n\nAccettare questa scheda? Diventerà tua come se l'avessi creata tu (il degustatore resta " + (s.degustatore || "invariato") + ").");
+    if(az === "piutardi"){ continue; }   // l'invito resta e viene riproposto alla prossima sync
+    if(az === "rifiuta"){ try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){} continue; }   // rifiuto esplicito: invito eliminato
+    delete s.sid; delete s.foto; delete s.fotoCache;
+    s.id = nuovoId();
+    s.aggiornata = new Date().toISOString();
+    if(store(load().concat([s]))){
       accettate++;
+      try{ await pb.collection("condivisioni").delete(rec.id); }catch(e){}   // invito consumato SOLO dopo un salvataggio riuscito
+    }else{
+      // quota esaurita: l'invito NON si consuma, riprovabile alla prossima sync
+      await avvisaAsync("Spazio di archiviazione esaurito: la scheda condivisa non è stata salvata.\n\nL'invito resta disponibile: elimina qualche scheda con foto vecchie da «Le mie schede» e sincronizza di nuovo.");
+      break;
     }
   }
   if(accettate){
@@ -3300,8 +3404,9 @@ async function syncTutto(){
     const illeggibili = new Set(); // record presenti sul server ma con dati non parsabili: NON sono cancellazioni
     serverRecs.forEach(rec => {
       try{
-        const parsed = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
-        if(!parsed || typeof parsed !== "object"){ illeggibili.add(rec.id); return; }
+        let parsed = typeof rec.dati === "string" ? JSON.parse(rec.dati) : rec.dati;
+        parsed = normalizzaScheda(parsed);
+        if(!parsed){ illeggibili.add(rec.id); return; }
         parsed.sid = rec.id;
         server.set(rec.id, parsed);
         nuovoMemo[rec.id] = {u: rec.updated, a: (parsed.aggiornata || "")};
@@ -3422,8 +3527,13 @@ async function syncTutto(){
     storeSyncMemo(nuovoMemo);
     storeFotoBloccati(fotoBloccati);
     try{
-      const condivisioni = await pb.collection("condivisioni").getFullList({requestKey: null});
+      const miaEmail = (pb.authStore.model && pb.authStore.model.email ? String(pb.authStore.model.email).toLowerCase() : "");
+      // solo gli inviti di cui sono DESTINATARIO: la List rule sul server include anche quelli che ho inviato io
+      const condivisioni = miaEmail
+        ? await pb.collection("condivisioni").getFullList({ filter: pb.filter("email:lower = {:e}", {e: miaEmail}), requestKey: null })
+        : [];
       if(condivisioni && condivisioni.length) await gestisciCondivisioni(condivisioni);
+      pulisciInvitiScaduti();   // fire-and-forget: non rallenta la sync
     }catch(e){ console.warn("condivisioni", e); }
     const ora = new Date().toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
     if(errori.length) syncErrore("caricamento schede", errori[0]);
@@ -3435,21 +3545,28 @@ async function syncTutto(){
   aggiornaLista();
 }
 
-async function syncSave(s){
-  if(!online() || !navigator.onLine) return;
-  if(!utenteVerificato()) return;
+/* pulizia: gli inviti INVIATI da me più vecchi di 30 giorni si eliminano da soli.
+   Copre anche gli inviti verso indirizzi mai registrati, che altrimenti resterebbero sul server per sempre.
+   Richiede la List rule: destinatario = @request.auth.email || mittenteEmail = @request.auth.email */
+async function pulisciInvitiScaduti(){
   try{
-    if(s.sid){
-      await pb.collection("schede").update(s.sid, {dati: JSON.stringify(s)});
-    }else{
-      const rec = await pb.collection("schede").create({user: pb.authStore.model.id, dati: JSON.stringify(s)});
-      s.sid = rec.id;
-      store(load().map(x => x.id === s.id ? s : x));
+    if(!utenteVerificato()) return;   // solo utenti verificati
+    const oggi = new Date().toISOString().slice(0, 10);
+    let ultima = "";
+    try{ ultima = localStorage.getItem("ais_pulizia_inviti") || ""; }catch(e){}
+    if(ultima === oggi) return;   // al massimo una volta al giorno
+    const m = pb.authStore.model; if(!m || !m.email) return;
+    const limite = new Date(Date.now() - 30*24*60*60*1000).toISOString().replace("T", " ");
+    const scaduti = await pb.collection("condivisioni").getFullList({
+      filter: pb.filter("mittenteEmail:lower = {:e} && created < {:d}", { e: String(m.email).toLowerCase(), d: limite }),
+      requestKey: null
+    });
+    for(const inv of (scaduti || [])){
+      try{ await pb.collection("condivisioni").delete(inv.id); }catch(e){}
     }
-  }catch(e){
-    console.warn("sync save", e);
-    syncErrore("salvataggio", e);
-  }
+    try{ localStorage.setItem("ais_pulizia_inviti", oggi); }catch(e){}   // segna il giro anche quando non c'era nulla da eliminare
+    if(scaduti && scaduti.length) console.log("inviti scaduti eliminati:", scaduti.length);
+  }catch(e){ console.warn("pulizia inviti", e); }
 }
 
 async function syncDelete(sid){
@@ -3488,13 +3605,19 @@ function dopoLogin(){
   document.getElementById("loginOverlay").style.display = "none";
   const m = pb.authStore.model;
 
-  /* a ogni login la cache locale viene azzerata (il server è la fonte di verità):
-     si tengono solo le schede mai arrivate sul server (senza sid), che la sync caricherà subito dopo */
-  try{
-    store(load().filter(s => !s.sid));
-    if(typeof caches !== "undefined") caches.delete(CACHE_PERSIST);
-  }catch(e){}
-  memSchede = null;
+  /* la cache locale viene azzerata SOLO se è cambiato l'utente: con lo stesso account la copia locale
+     resta, così modifiche non ancora spinte e pull incrementale sopravvivono a ogni riavvio dell'app */
+  const uidAdesso = m ? String(m.id) : "";
+  let uidPrima = "";
+  try{ uidPrima = localStorage.getItem("ais_uid") || ""; }catch(e){}
+  if(uidAdesso !== uidPrima){
+    try{
+      store(load().filter(s => !s.sid));
+      if(typeof caches !== "undefined") caches.delete(CACHE_PERSIST);
+      memSchede = null;
+    }catch(e){}
+  }
+  try{ localStorage.setItem("ais_uid", uidAdesso); }catch(e){}
   for(const k in fotoMemoria) delete fotoMemoria[k];
   aggiornaLista();
 
@@ -3857,5 +3980,6 @@ window.addEventListener("focus", () => syncTutto());
 document.addEventListener("visibilitychange", () => { if(!document.hidden) syncTutto(); });
 setInterval(() => { if(!document.hidden) syncTutto(); }, 180000);
 </script>
+<div id="ovlConf"><div class="cardConf"><div class="msgConf"></div><div class="btnsConf"><button type="button" class="dangerC"></button><button type="button"></button><button type="button" class="pri"></button></div></div></div>
 </body>
 </html>
