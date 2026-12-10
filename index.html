@@ -233,7 +233,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.25</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.26</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -268,7 +268,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.25</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.26</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -1852,7 +1852,7 @@ function nuovoId(){
 
 function raccogli(){
   const s = {id: nuovoId(), salvata: new Date().toISOString(), aggiornata: new Date().toISOString()};
-  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","cantina","nomeFantasia"].forEach(k => s[k] = document.getElementById(k).value);
+  ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","prezzoTipo","cantina","nomeFantasia"].forEach(k => s[k] = document.getElementById(k).value);
   s.data = parseDataIT(s.data) || s.data;
   if(s.annata === "Blend")
     s.annata = "Blend: " + blendSel.slice().sort((a, b) => a - b).join(", ");
@@ -2007,8 +2007,9 @@ function esciDaModifica(ev){
     const dEl = document.getElementById("data");
     ripristinoDataOra = {data: dEl.dataset.val || "", ora: document.getElementById("ora").value || ""};
     const now = new Date();
-    dEl.dataset.val = now.toISOString();
-    dEl.value = isoIT(now.toISOString());
+    const iso = now.toISOString().slice(0, 10);   // solo la data: isoIT e dataset.val si aspettano YYYY-MM-DD
+    dEl.dataset.val = iso;
+    dEl.value = isoIT(iso);
     document.getElementById("ora").value = now.toTimeString().slice(0,5);
     const b = document.getElementById("btnRipristinaDataOra");
     if(b) b.style.display = "";
@@ -2018,8 +2019,8 @@ function esciDaModifica(ev){
 function ripristinaDataOra(){
   if(!ripristinoDataOra) return;
   const dEl = document.getElementById("data");
-  dEl.dataset.val = ripristinoDataOra.data || "";
-  dEl.value = isoIT(ripristinoDataOra.data || "");
+  dEl.dataset.val = (ripristinoDataOra.data || "").slice(0, 10);
+  dEl.value = isoIT((ripristinoDataOra.data || "").slice(0, 10));
   document.getElementById("ora").value = ripristinoDataOra.ora || "";
   const b = document.getElementById("btnRipristinaDataOra");
   if(b) b.style.display = "none";
