@@ -83,6 +83,8 @@
     box-shadow:0 1px 4px rgba(0,0,0,.07);
   }
   .saved-item .riga{display:flex; gap:12px; align-items:flex-start; cursor:pointer;}
+  .saved-item, .saved-item *{-webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
+  .saved-item.selezione .riga{align-items:center;}
   .saved-item .rigadx{display:flex; align-items:center; gap:8px; flex:none; align-self:stretch;}
   .saved-item .punti-badge{background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;}
   .saved-item .chev{width:26px;height:26px;border:1px solid #e5ddd5;border-radius:8px;background:#faf7f3;color:#8a7a72;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;}
@@ -241,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.8</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.9</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -276,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.8</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.9</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -393,10 +395,10 @@
   <div id="listaSchede"></div>
   <div id="azioniLista" style="display:none;flex-direction:column;gap:8px;margin-top:12px;">
     <div style="display:flex;gap:8px;">
-      <button class="btn btn-danger" id="btnCancellaTutto" onclick="azioneCancella()" style="flex:1;">🗑 Cancella tutto</button>
+      <button class="btn btn-soft" id="btnCondividiTutto" onclick="azioneCondividi()" style="flex:1;">📤 Condividi tutto</button>
       <button class="btn btn-soft" id="btnStampaTutto" onclick="azioneStampa()" style="flex:1;">🖨️ Stampa tutto</button>
     </div>
-    <button class="btn btn-soft" id="btnCondividiTutto" onclick="azioneCondividi()" style="width:100%;">📤 Condividi tutto</button>
+    <button class="btn btn-danger" id="btnCancellaTutto" onclick="azioneCancella()" style="width:100%;">🗑 Cancella tutto</button>
   </div>
 </div>
 
@@ -2673,7 +2675,7 @@ function aggiornaLista(){
     return `
     <div class="saved-item${String(schedaEspansa) === String(s.id) ? " espansa" : ""}${selezioneAttiva ? " selezione" : ""}" data-id="${idSafe}">
       <div class="riga" onclick="rigaCliccata('${idSafe}')" title="${selezioneAttiva ? "Tocca per selezionare/deselezionare" : "Tocca per le azioni (pressione lunga: selezione multipla)"}">
-        ${selezioneAttiva ? `<div onclick="event.stopPropagation();toggleSelezionata('${idSafe}')" style="flex:0 0 auto;width:28px;height:28px;border:2px solid var(--wine);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:bold;color:var(--wine);background:#fff;">${selezionate.has(String(s.id)) ? "✓" : ""}</div>` : ""}
+        ${selezioneAttiva ? `<div onclick="event.stopPropagation();toggleSelezionata('${idSafe}')" style="align-self:center;flex:0 0 auto;width:28px;height:28px;border:2px solid var(--wine);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:bold;color:var(--wine);background:#fff;">${selezionate.has(String(s.id)) ? "✓" : ""}</div>` : ""}
         ${thumbScheda(s)}
         <div class="info">
           <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => String(x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
