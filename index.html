@@ -241,7 +241,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.7</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.8</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -276,7 +276,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.7</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.8</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -387,12 +387,16 @@
 <!-- ============ PAGINA STORICO ============ -->
 <div id="scarica" class="page active">
   <button class="btn btn-primary" style="margin-top:0;" onclick="nuovaScheda()">＋ Nuova scheda</button>
+  <div id="barraSelezione" style="display:none;margin-top:12px;">
+    <button type="button" onclick="esciSelezione()" style="width:100%;border:1px solid #d8cfc6;background:#f5efe9;color:#3a2b30;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer;">✕ Annulla selezione</button>
+  </div>
   <div id="listaSchede"></div>
   <div id="azioniLista" style="display:none;flex-direction:column;gap:8px;margin-top:12px;">
     <div style="display:flex;gap:8px;">
-      <button class="btn btn-danger" id="btnCancellaTutto" onclick="cancellaTutto()" style="flex:1;">🗑 Cancella tutto</button>
-      <button class="btn btn-soft" id="btnStampaTutto" onclick="stampaTutto()" style="flex:1;">🖨️ Stampa tutto</button>
+      <button class="btn btn-danger" id="btnCancellaTutto" onclick="azioneCancella()" style="flex:1;">🗑 Cancella tutto</button>
+      <button class="btn btn-soft" id="btnStampaTutto" onclick="azioneStampa()" style="flex:1;">🖨️ Stampa tutto</button>
     </div>
+    <button class="btn btn-soft" id="btnCondividiTutto" onclick="azioneCondividi()" style="width:100%;">📤 Condividi tutto</button>
   </div>
 </div>
 
@@ -2095,6 +2099,7 @@ function annullaModifica(){
 }
 
 function carica(id){
+  scrollDaRipristinare = window.scrollY; // tornando a «Le mie schede» si riparte dallo stesso punto di scroll
   const s = load().find(x => String(x.id) === String(id)); // id arriva come stringa dall'onclick: le schede legacy hanno id numerici
   if(!s) return;
   const st = statoVuoto();
@@ -2336,15 +2341,21 @@ async function generaPDFDaPrintArea(){
 }
 
 let stampaLista = [];
-function stampaTutto(){
-  const a = load().filter(schedaFiltrata);
-  stampaLista = a.filter(s => { const sez = sezioniDi(s); return sez.punti || sez.desc; });
-  if(!stampaLista.length){ alert("Nessuna scheda stampabile in visione."); return; }
+function apriStampaMulti(listaBersaglio, etichetta){
+  stampaLista = listaBersaglio.filter(s => { const sez = sezioniDi(s); return sez.punti || sez.desc; });
+  if(!stampaLista.length){ alert("Nessuna scheda stampabile " + etichetta + "."); return; }
   const info = document.getElementById("printMultiInfo");
-  if(info) info.textContent = stampaLista.length + " schede verranno stampate una dopo l'altra (salto pagina automatico).";
+  if(info) info.textContent = stampaLista.length + " schede " + etichetta + " verranno stampate una dopo l'altra (salto pagina automatico).";
   document.getElementById("printModalMulti").classList.add("open");
 }
-function scegliStampaMulti(tipo){
+function stampaTutto(){
+  apriStampaMulti(load().filter(schedaFiltrata), "in visione");
+}
+function stampaSelezionate(){
+  const a = listaSelezionate();
+  if(!a.length){ alert("Seleziona almeno una scheda."); return; }
+  apriStampaMulti(a, "selezionate");
+}function scegliStampaMulti(tipo){
   document.getElementById("printModalMulti").classList.remove("open");
   const area = document.getElementById("printArea");
   let html = "";
@@ -2660,8 +2671,9 @@ function aggiornaLista(){
     const stampabile = sez.punti || sez.desc;
     const idSafe = esc(String(s.id));
     return `
-    <div class="saved-item${String(schedaEspansa) === String(s.id) ? " espansa" : ""}" data-id="${idSafe}">
-      <div class="riga" onclick="toggleEspandiRiga('${idSafe}')" title="Tocca per le azioni">
+    <div class="saved-item${String(schedaEspansa) === String(s.id) ? " espansa" : ""}${selezioneAttiva ? " selezione" : ""}" data-id="${idSafe}">
+      <div class="riga" onclick="rigaCliccata('${idSafe}')" title="${selezioneAttiva ? "Tocca per selezionare/deselezionare" : "Tocca per le azioni (pressione lunga: selezione multipla)"}">
+        ${selezioneAttiva ? `<div onclick="event.stopPropagation();toggleSelezionata('${idSafe}')" style="flex:0 0 auto;width:28px;height:28px;border:2px solid var(--wine);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:bold;color:var(--wine);background:#fff;">${selezionate.has(String(s.id)) ? "✓" : ""}</div>` : ""}
         ${thumbScheda(s)}
         <div class="info">
           <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => String(x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
@@ -2684,7 +2696,11 @@ function aggiornaLista(){
         <button type="button" class="danger" onclick="event.stopPropagation();elimina('${idSafe}')" title="Elimina">🗑 <span>Elimina</span></button>
       </div>
     </div>`;
-  }).join("") + paginazioneHTML(a.length, pagineTotali);
+    }).join("") + paginazioneHTML(a.length, pagineTotali);
+  if(scrollDaRipristinare !== null){
+    const yRip = scrollDaRipristinare; scrollDaRipristinare = null;
+    setTimeout(function(){ window.scrollTo(0, yRip); }, 50);
+  }
 }
 
 function aggiornaListaDaFiltri(){ paginaCorrente = 1; schedaEspansa = null; aggiornaLista(); }
@@ -2723,20 +2739,36 @@ function aggiornaAzioniLista(a, tutte){
   if(!wrap) return;
   const filtriAttivi = a.length !== tutte.length;
   wrap.style.display = tutte.length ? "flex" : "none";
+  const nSel = selezioneAttiva ? listaSelezionate().length : 0;
+  const visN = selezioneAttiva ? nSel : a.length;
   const btnCanc = document.getElementById("btnCancellaTutto");
   if(btnCanc){
-    btnCanc.style.display = a.length ? "" : "none";
-    btnCanc.textContent = filtriAttivi ? "🗑 Cancella le schede in visione (" + a.length + ")" : "🗑 Cancella tutto";
+    btnCanc.style.display = visN ? "" : "none";
+    btnCanc.textContent = selezioneAttiva
+      ? "🗑 Cancella le schede selezionate (" + nSel + ")"
+      : (filtriAttivi ? "🗑 Cancella le schede in visione (" + a.length + ")" : "🗑 Cancella tutto");
   }
   const btnSt = document.getElementById("btnStampaTutto");
   if(btnSt){
-    btnSt.style.display = a.length ? "" : "none";
-    btnSt.textContent = filtriAttivi ? "🖨️ Stampa le schede in visione (" + a.length + ")" : "🖨️ Stampa tutto";
+    btnSt.style.display = visN ? "" : "none";
+    btnSt.textContent = selezioneAttiva
+      ? "🖨️ Stampa le schede selezionate (" + nSel + ")"
+      : (filtriAttivi ? "🖨️ Stampa le schede in visione (" + a.length + ")" : "🖨️ Stampa tutto");
+  }
+  const btnCo = document.getElementById("btnCondividiTutto");
+  if(btnCo){
+    btnCo.style.display = visN ? "" : "none";
+    btnCo.textContent = selezioneAttiva
+      ? "📤 Condividi le schede selezionate (" + nSel + ")"
+      : (filtriAttivi ? "📤 Condividi le schede in visione (" + a.length + ")" : "📤 Condividi tutto");
   }
   const btnRim = document.getElementById("btnRimuoviFiltri");
-  if(btnRim) btnRim.style.display = filtriAttivi ? "" : "none";
+  if(btnRim) btnRim.style.display = (filtriAttivi && !selezioneAttiva) ? "" : "none";
+  const fw = document.getElementById("filtriWrap");
+  if(fw) fw.style.display = selezioneAttiva ? "none" : "";
+  const bs = document.getElementById("barraSelezione");
+  if(bs) bs.style.display = selezioneAttiva ? "" : "none";
 }
-
 function fmtData(iso){
   const d = new Date(iso);
   if(isNaN(d)) return "";
@@ -2752,6 +2784,96 @@ function fmtDataOra(d, o){
 function sezioniDi(s){
   if(s.sezioni) return s.sezioni;
   return {punti: !!s.aspetto, desc: !!(s.limpidezza || s.dolcezza)};
+}
+
+/* ===================== MODALITÀ SELEZIONE (pressione lunga) ===================== */
+let selezioneAttiva = false;
+const selezionate = new Set();
+let scrollDaRipristinare = null;
+let suppressClick = false;
+
+function entraSelezione(id){
+  selezioneAttiva = true;
+  selezionate.clear();
+  selezionate.add(String(id));
+  schedaEspansa = null;   // il tocco seleziona, non apre la riga
+  suppressClick = true; setTimeout(function(){ suppressClick = false; }, 500);   // evita che il "click" di rilascio deselezioni subito
+  aggiornaLista();
+}
+function toggleSelezionata(id){
+  const k = String(id);
+  if(selezionate.has(k)) selezionate.delete(k); else selezionate.add(k);
+  if(!selezionate.size) selezioneAttiva = false;
+  aggiornaLista();
+}
+function esciSelezione(){
+  selezioneAttiva = false;
+  selezionate.clear();
+  aggiornaLista();
+}
+function rigaCliccata(id){
+  if(suppressClick) return;
+  if(selezioneAttiva){ toggleSelezionata(id); return; }
+  toggleEspandiRiga(id);
+}
+function listaSelezionate(){
+  return load().filter(s => selezionate.has(String(s.id)));
+}
+/* pressione lunga (1s) su una scheda della lista per entrare in selezione */
+let lpTimer = null, lpStart = null;
+document.addEventListener("touchstart", function(e){
+  if(selezioneAttiva) return;
+  const item = e.target.closest ? e.target.closest(".saved-item") : null;
+  if(!item) return;
+  const listaEl = document.getElementById("listaSchede");
+  if(!listaEl || !listaEl.contains(item)) return;
+  if(e.target.closest("button")) return;
+  lpStart = {x: e.touches[0].clientX, y: e.touches[0].clientY};
+  lpTimer = setTimeout(function(){ lpTimer = null; entraSelezione(item.getAttribute("data-id")); }, 1000);
+}, {passive: true});
+["touchmove","touchend","touchcancel"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    if(!lpTimer) return;
+    if(ev === "touchmove" && lpStart && e.touches.length){
+      if(Math.abs(e.touches[0].clientX - lpStart.x) > 10 || Math.abs(e.touches[0].clientY - lpStart.y) > 10){ clearTimeout(lpTimer); lpTimer = null; }
+    } else { clearTimeout(lpTimer); lpTimer = null; }
+  }, {passive: true});
+});
+function azioneCancella(){ if(selezioneAttiva) cancellaSelezionate(); else cancellaTutto(); }
+function azioneStampa(){ if(selezioneAttiva) stampaSelezionate(); else stampaTutto(); }
+async function azioneCondividi(){
+  const a = selezioneAttiva ? listaSelezionate() : load().filter(schedaFiltrata);
+  if(!a.length){ alert(selezioneAttiva ? "Seleziona almeno una scheda." : "Nessuna scheda in visione."); return; }
+  if(!pb || !pb.authStore.isValid){ alert("Serve il login Google per condividere."); return; }
+  const email = prompt("Email dell'utente con cui condividere " + (a.length > 1 ? "queste " + a.length + " schede" : "questa scheda") + ":");
+  if(email === null) return;
+  const em = email.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ alert("Inserisci un'email valida."); return; }
+  const m = pb.authStore.model;
+  let ok = 0, ko = 0;
+  for(const s of a){
+    const clone = JSON.parse(JSON.stringify(s));
+    delete clone.sid; delete clone.foto; delete clone.fotoCache;
+    try{
+      await pb.collection("condivisioni").create({email: em, dati: JSON.stringify(clone), mittente: (m.name || m.email || ""), mittenteEmail: (m.email || "")});
+      ok++;
+    }catch(e){ ko++; }
+  }
+  alert(ok + (ok === 1 ? " scheda condivisa" : " schede condivise") + " con " + em + "!" + (ko ? "\n\n" + ko + " non riuscite: riprova dopo una sincronizzazione." : "\n\nIl destinatario le troverà tra le condivisioni da approvare alla prossima sincronizzazione."));
+}
+function cancellaSelezionate(){
+  const a = listaSelezionate();
+  if(!a.length) return;
+  if(!confirm("Eliminare le " + a.length + " schede selezionate?")) return;
+  const daElim = {};
+  a.forEach(s => { daElim[String(s.id)] = true; });
+  const sids = a.map(s => s.sid).filter(Boolean);
+  storeDel(loadDel().concat(sids));
+  sids.forEach(sid => syncDelete(sid));
+  if(!store(load().filter(s => !daElim[String(s.id)]))) alertSalvataggioFallito();
+  selezioneAttiva = false; selezionate.clear();
+  aggiornaLista();
+  syncTutto();
 }
 
 async function elimina(id){
