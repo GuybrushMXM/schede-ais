@@ -86,9 +86,9 @@
   .saved-item .rigadx{display:flex; align-items:center; gap:8px; flex:none; align-self:flex-start; margin-top:1px;}
   .saved-item .punti-badge{background:var(--wine);color:#fff;border-radius:8px;padding:4px 7px;font-size:11px;font-weight:700;}
   .saved-item .chev{width:26px;height:26px;border:1px solid #e5ddd5;border-radius:8px;background:#faf7f3;color:#8a7a72;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;}
-  .saved-item .barra{display:none; margin-top:10px; padding-top:10px; border-top:1px solid #eee5dd; grid-template-columns:repeat(4,1fr); gap:6px;}
+  .saved-item .barra{display:none; margin-top:10px; padding-top:10px; border-top:1px solid #eee5dd; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;}
   .saved-item.espansa .barra{display:grid;}
-  .saved-item .barra button{border:1px solid #e5ddd5;background:#fdfaf7;border-radius:10px;padding:8px 2px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;color:#3a2b30;line-height:1.2;}
+  .saved-item .barra button{border:1px solid #e5ddd5;background:#fdfaf7;border-radius:10px;padding:8px 2px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;color:#3a2b30;line-height:1.2;min-width:0;}
   .saved-item .barra button.danger{color:#c8484f;border-color:#ecc9cc;}
   .saved-item .riga .sub{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .saved-item img{width:54px; height:72px; object-fit:cover; border-radius:8px; flex:0 0 auto;}
@@ -229,7 +229,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.22</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.23</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -264,7 +264,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.22</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.23</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2412,7 +2412,7 @@ function assicuraBarraFiltri(){
   if(!document.getElementById("stileFiltri")){
     const st = document.createElement("style");
     st.id = "stileFiltri";
-    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;box-sizing:border-box;width:100%;} .saved-item{display:flex !important;flex-wrap:nowrap !important;gap:8px !important;align-items:flex-start !important;padding:12px !important;} .saved-item .info{flex:1 1 auto !important;min-width:0 !important;} .saved-item .info b{display:block !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word !important;font-size:15px !important;line-height:1.25 !important;} .saved-item button{flex:0 0 auto !important;padding:5px 7px !important;font-size:14px !important;}";
+    st.textContent = "#filtriBarra input,#filtriBarra select{padding:8px 10px;border-radius:10px;border:1px solid #d8cfc7;font-size:13px;background:#fff;color:#3a2b30;box-sizing:border-box;width:100%;} .saved-item{display:block !important;padding:12px !important;} .saved-item .riga{display:flex !important;flex-wrap:nowrap !important;gap:8px !important;align-items:flex-start !important;} .saved-item .info{flex:1 1 auto !important;min-width:0 !important;} .saved-item .info b{display:block !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:break-word !important;font-size:15px !important;line-height:1.25 !important;} .saved-item .barra button{flex:none !important;padding:8px 2px !important;font-size:11px !important;min-width:0 !important;}";
     document.head.appendChild(st);
   }
   const wrap = document.createElement("div");
