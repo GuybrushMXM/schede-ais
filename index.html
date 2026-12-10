@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.9</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.12</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.9</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.12</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2763,6 +2763,13 @@ function aggiornaAzioniLista(a, tutte){
     btnCo.textContent = selezioneAttiva
       ? "📤 Condividi le schede selezionate (" + nSel + ")"
       : (filtriAttivi ? "📤 Condividi le schede in visione (" + a.length + ")" : "📤 Condividi tutto");
+    const bersaglioCo = selezioneAttiva ? listaSelezionate() : a;
+    const rimasteQuota = Math.max(0, MAX_CONDIVISIONI_ORA - quotaCondivisioniUsata());
+    const oltreLimite = bersaglioCo.length > rimasteQuota;   // rate limit 10/ora per IP con quota oraria dinamica
+    btnCo.disabled = oltreLimite;
+    btnCo.style.opacity = oltreLimite ? ".45" : "";
+    btnCo.style.cursor = oltreLimite ? "not-allowed" : "";
+    btnCo.title = oltreLimite ? "Rimangono " + rimasteQuota + " condivisioni in quest'ora (limite " + MAX_CONDIVISIONI_ORA + " per IP): riduci il gruppo o riprova più tardi." : "";
   }
   const btnRim = document.getElementById("btnRimuoviFiltri");
   if(btnRim) btnRim.style.display = (filtriAttivi && !selezioneAttiva) ? "" : "none";
@@ -2821,6 +2828,35 @@ function rigaCliccata(id){
 function listaSelezionate(){
   return load().filter(s => selezionate.has(String(s.id)));
 }
+/* il campo dati di PocketBase ha maxSize 5.000.000 byte: una scheda più grande non può essere condivisa (guardia in azioneCondividi) */
+const MAX_CONDIVISIONE_BYTES = 5000000;
+/* rate limit condivisioni:create sul server: 10 richieste/ora per IP — il gruppo non può superarlo.
+   La quota RIMANENTE la contiamo in locale (timestamp nell'ultima ora): se ne hai già fatte 4, il pulsante si disattiva a 6. */
+const MAX_CONDIVISIONI_ORA = 10;
+function quotaCondivisioniUsata(){
+  try{
+    const ora = Date.now();
+    const arr = JSON.parse(localStorage.getItem("ais_quota_condivisioni") || "[]");
+    const freschi = arr.filter(t => ora - t < 60*60*1000);
+    if(freschi.length !== arr.length) localStorage.setItem("ais_quota_condivisioni", JSON.stringify(freschi));
+    return freschi.length;
+  }catch(e){ return 0; }
+}
+function registraCondivisione(){
+  try{
+    const arr = JSON.parse(localStorage.getItem("ais_quota_condivisioni") || "[]");
+    arr.push(Date.now());
+    localStorage.setItem("ais_quota_condivisioni", JSON.stringify(arr));
+  }catch(e){}
+}
+function jsonSchedaCondivisione(s){
+  const clone = JSON.parse(JSON.stringify(s));
+  delete clone.sid; delete clone.foto; delete clone.fotoCache;
+  return JSON.stringify(clone);
+}
+function schedaEntroLimiteCondivisione(s){
+  try{ return new Blob([jsonSchedaCondivisione(s)]).size <= MAX_CONDIVISIONE_BYTES; }catch(e){ return true; }
+}
 /* pressione lunga (1s) su una scheda della lista per entrare in selezione */
 let lpTimer = null, lpStart = null;
 document.addEventListener("touchstart", function(e){
@@ -2831,7 +2867,7 @@ document.addEventListener("touchstart", function(e){
   if(!listaEl || !listaEl.contains(item)) return;
   if(e.target.closest("button")) return;
   lpStart = {x: e.touches[0].clientX, y: e.touches[0].clientY};
-  lpTimer = setTimeout(function(){ lpTimer = null; entraSelezione(item.getAttribute("data-id")); }, 1000);
+  lpTimer = setTimeout(function(){ lpTimer = null; entraSelezione(item.getAttribute("data-id")); }, 500);
 }, {passive: true});
 ["touchmove","touchend","touchcancel"].forEach(function(ev){
   document.addEventListener(ev, function(e){
@@ -2851,6 +2887,19 @@ async function azioneCondividi(){
   if(email === null) return;
   const em = email.trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ alert("Inserisci un'email valida."); return; }
+  const troppoGrandi = a.filter(s => !schedaEntroLimiteCondivisione(s));
+  if(troppoGrandi.length){
+    const restano = a.length - troppoGrandi.length;
+    if(!restano){ alert("Nessuna di queste schede è condivisibile: superano il limite di 5 MB per scheda sul server."); return; }
+    if(!confirm(troppoGrandi.length + (troppoGrandi.length === 1 ? " scheda supera" : " schede superano") + " il limite di 5 MB per scheda sul server e sarà saltata. Condividere le altre " + restano + "?")) return;
+    a = a.filter(s => schedaEntroLimiteCondivisione(s));
+  }
+  const rimasteQuota = Math.max(0, MAX_CONDIVISIONI_ORA - quotaCondivisioniUsata());
+  if(a.length > rimasteQuota){
+    if(!rimasteQuota){ alert("Hai esaurito le " + MAX_CONDIVISIONI_ORA + " condivisioni orarie (limite per IP): riprova più tardi."); return; }
+    if(!confirm("In quest'ora rimangono " + rimasteQuota + " condivisioni (limite " + MAX_CONDIVISIONI_ORA + " per IP): verranno condivise le prime " + rimasteQuota + " di " + a.length + ". Proseguire?")) return;
+    a = a.slice(0, rimasteQuota);
+  }
   const m = pb.authStore.model;
   let ok = 0, ko = 0;
   for(const s of a){
@@ -2859,7 +2908,14 @@ async function azioneCondividi(){
     try{
       await pb.collection("condivisioni").create({email: em, dati: JSON.stringify(clone), mittente: (m.name || m.email || ""), mittenteEmail: (m.email || "")});
       ok++;
-    }catch(e){ ko++; }
+      registraCondivisione();
+    }catch(e){
+      ko++;
+      if(e && e.status === 429){   // rate limit orario esaurito: ferma tutto e spiega
+        alert("Limite orario di condivisioni raggiunto sul server: inviate " + ok + ", rimaste " + (a.length - ok) + ".\n\nRiprova tra circa un'ora (il limite è 10 condivisioni/ora per IP).");
+        return;
+      }
+    }
   }
   alert(ok + (ok === 1 ? " scheda condivisa" : " schede condivise") + " con " + em + "!" + (ko ? "\n\n" + ko + " non riuscite: riprova dopo una sincronizzazione." : "\n\nIl destinatario le troverà tra le condivisioni da approvare alla prossima sincronizzazione."));
 }
