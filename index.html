@@ -233,7 +233,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.26</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.27</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -268,7 +268,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.26</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.27</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -368,6 +368,10 @@
   </div>
 
   <button class="btn btn-primary" id="btnSalva" onclick="salvaScheda()">💾 Salva scheda</button>
+  <div id="sceltaSalva" style="display:none;gap:8px;">
+    <button class="btn btn-primary" onclick="salvaScelta(true)" style="flex:1;" title="Crea una NUOVA scheda: quella originale resta invariata">💾 Salva nuova scheda</button>
+    <button class="btn btn-soft" onclick="salvaScelta(false)" style="flex:1;" title="Aggiorna la scheda ORIGINALE con queste modifiche">↺ Aggiorna scheda</button>
+  </div>
   <button class="btn btn-danger" id="btnCancelEdit" style="display:none;" onclick="annullaModifica()">✖ Annulla modifica</button>
 </div>
 
@@ -1958,7 +1962,9 @@ function salvaScheda(){
   if(editingId){
     const old = load().find(x => x.id === editingId);
     const cambiati = old ? CAMPI_NUOVA_SCHEDA.filter(k => (old[k] || "") !== (s[k] || "")) : [];
-    if(cambiati.length){
+    const fN = forzaNuova, fA = forzaAggiorna;
+    forzaNuova = false; forzaAggiorna = false;
+    if((cambiati.length && !fA) || fN){
       // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
       const a = load(); a.unshift(s); store(a);
       syncTutto();
@@ -1999,28 +2005,46 @@ function exitEdit(){
 }
 
 let ripristinoDataOra = null;
+let sceltaSalvataggio = false;
+let forzaNuova = false;
+let forzaAggiorna = false;
+function mostraSceltaSalvataggio(){
+  const doppio = !!(sceltaSalvataggio && editingId);
+  const w = document.getElementById("sceltaSalva");
+  if(w) w.style.display = doppio ? "flex" : "none";
+  const s1 = document.getElementById("btnSalva");
+  if(s1) s1.style.display = doppio ? "none" : "";
+}
 function esciDaModifica(ev){
-  if(!editingId) return;
+  if(!editingId || sceltaSalvataggio) return;
   const id = ev && ev.target ? ev.target.id : "";
   if(id !== "data" && id !== "ora"){
-    // un dato di contesto e cambiato: la nuova scheda parte con data e ora ATTUALI (auto), ripristinabili con ⏪
+    // un dato di contesto e cambiato: data e ora saltano a ORA (auto), ripristinabili con ⏪
     const dEl = document.getElementById("data");
-    ripristinoDataOra = {data: dEl.dataset.val || "", ora: document.getElementById("ora").value || ""};
+    ripristinoDataOra = {data: parseDataIT(dEl.value) || "", ora: document.getElementById("ora").value || ""};
     const now = new Date();
-    const iso = now.toISOString().slice(0, 10);   // solo la data: isoIT e dataset.val si aspettano YYYY-MM-DD
+    const iso = now.toISOString().slice(0, 10);
     dEl.dataset.val = iso;
     dEl.value = isoIT(iso);
     document.getElementById("ora").value = now.toTimeString().slice(0,5);
     const b = document.getElementById("btnRipristinaDataOra");
     if(b) b.style.display = "";
   }
-  exitEdit();
+  sceltaSalvataggio = true;   // restiamo in modifica: a fondo compaiono i due pulsanti di scelta
+  mostraSceltaSalvataggio();
+}
+function salvaScelta(nuova){
+  if(nuova) forzaNuova = true; else forzaAggiorna = true;
+  salvaScheda();
+  sceltaSalvataggio = false;
+  mostraSceltaSalvataggio();
 }
 function ripristinaDataOra(){
   if(!ripristinoDataOra) return;
   const dEl = document.getElementById("data");
-  dEl.dataset.val = (ripristinoDataOra.data || "").slice(0, 10);
-  dEl.value = isoIT((ripristinoDataOra.data || "").slice(0, 10));
+  const iso = (ripristinoDataOra.data || "").slice(0, 10);
+  dEl.dataset.val = iso;
+  dEl.value = iso ? isoIT(iso) : "";
   document.getElementById("ora").value = ripristinoDataOra.ora || "";
   const b = document.getElementById("btnRipristinaDataOra");
   if(b) b.style.display = "none";
@@ -2031,9 +2055,13 @@ function annullaModifica(){
   if(!confirm("Annullare e svuotare questa scheda?")) return;
   const key = currentTab;
   ripristinoDataOra = null;
+  sceltaSalvataggio = false;
+  forzaNuova = false;
+  forzaAggiorna = false;
   const btnRip = document.getElementById("btnRipristinaDataOra");
   if(btnRip) btnRip.style.display = "none";
   exitEdit();
+  mostraSceltaSalvataggio();
   const st = statoVuoto();
   applicaStato(st);
   if(key && schedeAperte[key]){
@@ -2884,6 +2912,10 @@ function applicaStato(st){
   document.getElementById("togDesc").textContent = descAperta ? "−" : "＋";
   editingId = st.editingId || null;
   ripristinoDataOra = null;
+  sceltaSalvataggio = false;
+  forzaNuova = false;
+  forzaAggiorna = false;
+  mostraSceltaSalvataggio();
   const btnRip = document.getElementById("btnRipristinaDataOra");
   if(btnRip) btnRip.style.display = "none";
   if(editingId){
