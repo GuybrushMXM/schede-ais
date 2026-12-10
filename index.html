@@ -93,6 +93,7 @@
   .saved-item .riga .sub{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .saved-item .annata-row{display:flex; align-items:center; gap:8px; margin:2px 0 3px;}
   .saved-item .annata-row small{display:inline; margin:0;}
+  .saved-item .meta-row{display:flex; align-items:center; gap:8px;}
   .saved-item.espansa .riga .sub{white-space:normal; overflow:visible; text-overflow:clip;}
   .saved-item img{width:54px; height:72px; object-fit:cover; border-radius:8px; flex:0 0 auto;}
   .saved-item .info{flex:1; min-width:0;}
@@ -232,7 +233,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.24</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.25</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -267,7 +268,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.24</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.25</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -303,7 +304,7 @@
         </div>
       </div>
       <div><label>Data <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label><div style="position:relative;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="width:100%;padding-right:44px;box-sizing:border-box;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
-      <div><label>Ora</label><div style="position:relative;"><input id="ora" type="time" style="width:100%;padding-right:44px;box-sizing:border-box;"><button type="button" onclick="document.getElementById('ora').value = new Date().toTimeString().slice(0,5)" title="Applica l'ora attuale" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
+      <div><label>Ora</label><div style="position:relative;"><input id="ora" type="time" style="width:100%;padding-right:80px;box-sizing:border-box;"><button type="button" id="btnRipristinaDataOra" onclick="ripristinaDataOra()" title="Ripristina data e ora della scheda originale (il cambio di un dato li aveva aggiornati a ora)" style="display:none;position:absolute;right:42px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;line-height:1;">⏪</button><button type="button" onclick="document.getElementById('ora').value = new Date().toTimeString().slice(0,5)" title="Applica l'ora attuale" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
       <div><label>Tipologia vino <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
           <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
@@ -326,7 +327,7 @@
       <div><label>Riferimento</label><select id="prezzoTipo"><option value="">—</option><option>Bottiglia in cantina</option><option>Bottiglia in negozio</option><option>Bottiglia in enoteca</option><option>Bottiglia al ristorante</option><option>Calice in cantina</option><option>Calice in enoteca</option><option>Calice al ristorante</option></select></div>
       <div><label>Cantina</label><input id="cantina" placeholder="es. Antinori"></div>
       <div><label>Nome di fantasia vino</label><input id="nomeFantasia" placeholder="es. Tignanello"></div>
-      <div style="grid-column:1/-1;"><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*" style="display:none;"><div id="fotoGalleria" style="display:flex;gap:10px;margin-top:2px;"></div></div>
+      <div style="grid-column:1/-1;"><label>Foto bottiglia</label><input id="foto" type="file" accept="image/*" style="display:none;"><div id="fotoGalleria" style="display:flex;gap:10px;margin-top:2px;justify-content:center;"></div></div>
     </div>
   </div>
 
@@ -989,13 +990,13 @@ function renderGalleria(){
   for(let i = 0; i < 2; i++){
     const f = (fotoLista || [])[i];
     if(f){
-      html += `<div style="position:relative;flex:1;">
+      html += `<div style="position:relative;flex:1;max-width:200px;">
         <img src="${esc(f)}" alt="${etichette[i]}" onclick="mostraFotoFull(this.src)" title="Tocca per ingrandire" style="width:100%;height:170px;object-fit:cover;border-radius:12px;border:1px solid #e5ddd5;background:#f7f2ec;display:block;cursor:pointer;">
         <button type="button" onclick="event.stopPropagation();rimuoviFotoIdx(${i})" title="Rimuovi questa foto" style="position:absolute;top:5px;right:5px;border:none;background:rgba(42,30,34,.78);color:#fff;border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer;line-height:1;">✕</button>
         <div style="text-align:center;font-size:11px;color:#8a7a72;margin-top:3px;">${etichette[i]}</div>
       </div>`;
     }else{
-      html += `<div onclick="scattaFoto(${i})" title="Aggiungi: ${etichette[i].toLowerCase()}" style="flex:1;height:170px;border:2px dashed #d8cfc7;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#8a7a72;">
+      html += `<div onclick="scattaFoto(${i})" title="Aggiungi: ${etichette[i].toLowerCase()}" style="flex:1;max-width:200px;height:170px;border:2px dashed #d8cfc7;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:#8a7a72;">
         <div style="font-size:30px;line-height:1;">+</div>
         <div style="font-size:12px;text-align:center;padding:0 6px;">${etichette[i]}</div>
       </div>`;
@@ -1840,6 +1841,9 @@ const REQ = [
 ];
 
 const CAMPI_GENERALI = ["degustatore","luogo","data","ora","tipologia","campione","denominazione","annata","titolo","prezzo","prezzoTipo","cantina","nomeFantasia"];
+/* in modifica, il cambio di uno di QUESTI campi crea una nuova scheda (cambia il "contesto" della degustazione);
+   gli altri (luogo, titolo, prezzo, riferimento) aggiornano la scheda esistente in place */
+const CAMPI_NUOVA_SCHEDA = ["degustatore","data","ora","tipologia","campione","denominazione","annata","cantina","nomeFantasia"];
 const OPZIONALI_GUSTO = ["dolcezza","alcolicita","rotondita","acidita","tannicita","sapidita"];
 
 function nuovoId(){
@@ -1953,7 +1957,7 @@ function salvaScheda(){
   const s = raccogli();
   if(editingId){
     const old = load().find(x => x.id === editingId);
-    const cambiati = old ? CAMPI_GENERALI.filter(k => (old[k] || "") !== (s[k] || "")) : [];
+    const cambiati = old ? CAMPI_NUOVA_SCHEDA.filter(k => (old[k] || "") !== (s[k] || "")) : [];
     if(cambiati.length){
       // almeno un dato generale modificato: è un vino diverso → NUOVA scheda in cima alla lista
       const a = load(); a.unshift(s); store(a);
@@ -1994,13 +1998,40 @@ function exitEdit(){
   document.getElementById("btnCancelEdit").style.display = "none";
 }
 
-function esciDaModifica(){
-  if(editingId) exitEdit();
+let ripristinoDataOra = null;
+function esciDaModifica(ev){
+  if(!editingId) return;
+  const id = ev && ev.target ? ev.target.id : "";
+  if(id !== "data" && id !== "ora"){
+    // un dato di contesto e cambiato: la nuova scheda parte con data e ora ATTUALI (auto), ripristinabili con ⏪
+    const dEl = document.getElementById("data");
+    ripristinoDataOra = {data: dEl.dataset.val || "", ora: document.getElementById("ora").value || ""};
+    const now = new Date();
+    dEl.dataset.val = now.toISOString();
+    dEl.value = isoIT(now.toISOString());
+    document.getElementById("ora").value = now.toTimeString().slice(0,5);
+    const b = document.getElementById("btnRipristinaDataOra");
+    if(b) b.style.display = "";
+  }
+  exitEdit();
+}
+function ripristinaDataOra(){
+  if(!ripristinoDataOra) return;
+  const dEl = document.getElementById("data");
+  dEl.dataset.val = ripristinoDataOra.data || "";
+  dEl.value = isoIT(ripristinoDataOra.data || "");
+  document.getElementById("ora").value = ripristinoDataOra.ora || "";
+  const b = document.getElementById("btnRipristinaDataOra");
+  if(b) b.style.display = "none";
+  ripristinoDataOra = null;
 }
 
 function annullaModifica(){
   if(!confirm("Annullare e svuotare questa scheda?")) return;
   const key = currentTab;
+  ripristinoDataOra = null;
+  const btnRip = document.getElementById("btnRipristinaDataOra");
+  if(btnRip) btnRip.style.display = "none";
   exitEdit();
   const st = statoVuoto();
   applicaStato(st);
@@ -2577,12 +2608,16 @@ function aggiornaLista(){
         ${thumbScheda(s)}
         <div class="info">
           <b>${esc([s.denominazione, s.cantina, s.nomeFantasia].map(x => (x || "").trim()).filter(Boolean).join(", ")) || "Senza nome"}</b>
-          <div class="annata-row"><small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>${s.punteggio ? `<span title="Punteggio valutazione a punti" class="punti-badge">${s.punteggio}</span>` : ""}</div>
-          <div class="sub">${[s.degustatore, s.luogo].filter(Boolean).join(" · ")}</div>
-          <div class="sub">${[fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo + (s.prezzoTipo ? " (" + s.prezzoTipo.toLowerCase() + ")" : "") : ""].filter(Boolean).join(" · ")}</div>
-        </div>
-        <div class="rigadx">
-          <span class="chev">${String(schedaEspansa) === String(s.id) ? "▴" : "▾"}</span>
+          <div class="annata-row"><small>${[s.annata, s.campione ? "Campione " + s.campione : ""].filter(Boolean).join(" · ") || "—"}</small>${s.punteggio ? `<span title="Punteggio valutazione a punti" class="punti-badge" style="margin-left:auto;">${s.punteggio}</span>` : ""}</div>
+          <div class="meta-row">
+            <div style="flex:1;min-width:0;">
+              <div class="sub">${[s.degustatore, s.luogo].filter(Boolean).join(" · ")}</div>
+              <div class="sub">${[fmtDataOra(s.data, s.ora), s.prezzo ? "€ " + s.prezzo + (s.prezzoTipo ? " (" + s.prezzoTipo.toLowerCase() + ")" : "") : ""].filter(Boolean).join(" · ")}</div>
+            </div>
+            <div class="rigadx">
+              <span class="chev">${String(schedaEspansa) === String(s.id) ? "▴" : "▾"}</span>
+            </div>
+          </div>
         </div>
       </div>
       <div class="barra">
@@ -2847,6 +2882,9 @@ function applicaStato(st){
   document.getElementById("bodyDesc").style.display = descAperta ? "block" : "none";
   document.getElementById("togDesc").textContent = descAperta ? "−" : "＋";
   editingId = st.editingId || null;
+  ripristinoDataOra = null;
+  const btnRip = document.getElementById("btnRipristinaDataOra");
+  if(btnRip) btnRip.style.display = "none";
   if(editingId){
     document.getElementById("btnSalva").textContent = "💾 Aggiorna scheda";
     document.getElementById("btnCancelEdit").style.display = "block";
@@ -3746,8 +3784,8 @@ document.getElementById("titolo").innerHTML += optT;
 let optC = "";
 for(let c = 1; c <= 100; c++) optC += `<option>${c}</option>`;
 document.getElementById("campione").innerHTML += optC;
-// se in modifica viene toccato un campo dei dati generali, si torna a "Salva scheda" (nuovo record)
-CAMPI_GENERALI.forEach(k => {
+// se in modifica viene toccato un campo "di contesto", si torna a "Salva scheda" (nuovo record)
+CAMPI_NUOVA_SCHEDA.forEach(k => {
   const el = document.getElementById(k);
   if(el){
     el.addEventListener("input", esciDaModifica);
