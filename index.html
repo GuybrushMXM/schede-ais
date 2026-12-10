@@ -233,7 +233,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.5.27</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.0</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -268,7 +268,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.5.27</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.0</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -303,8 +303,8 @@
           <button type="button" onclick="prendiPosizione(this)" title="Usa la mia posione" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:8px;background:var(--wine);color:#fff;font-size:15px;cursor:pointer;">📍</button>
         </div>
       </div>
-      <div><label>Data <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label><div style="position:relative;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="width:100%;padding-right:44px;box-sizing:border-box;"><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">📅</button></div></div>
-      <div><label>Ora</label><div style="position:relative;"><input id="ora" type="time" style="width:100%;padding-right:80px;box-sizing:border-box;"><button type="button" id="btnRipristinaDataOra" onclick="ripristinaDataOra()" title="Ripristina data e ora della scheda originale (il cambio di un dato li aveva aggiornati a ora)" style="display:none;position:absolute;right:42px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;line-height:1;">⏪</button><button type="button" onclick="document.getElementById('ora').value = new Date().toTimeString().slice(0,5)" title="Applica l'ora attuale" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
+      <div style="flex:1.55;min-width:0;"><label>Data <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label><div style="position:relative;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="width:100%;padding-right:106px;box-sizing:border-box;"><button type="button" class="btn-rip-dataora" onclick="ripristinaDataOra()" title="Ripristina data e ora precedenti" style="display:none;position:absolute;right:71px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:12px;line-height:1;">⏪</button><button type="button" onclick="dataOraAdesso()" title="Data e ora attuali" style="position:absolute;right:38px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;line-height:1;">🔄</button><button type="button" onclick="apriCalendario(event)" title="Apri il calendario" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;line-height:1;">📅</button></div></div>
+      <div style="flex:1;min-width:0;"><label>Ora</label><div style="position:relative;"><input id="ora" type="time" style="width:100%;padding-right:80px;box-sizing:border-box;"><button type="button" class="btn-rip-dataora" onclick="ripristinaDataOra()" title="Ripristina data e ora precedenti (il cambio di un dato li aveva aggiornati a ora)" style="display:none;position:absolute;right:42px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;line-height:1;">⏪</button><button type="button" onclick="dataOraAdesso()" title="Data e ora attuali" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
       <div><label>Tipologia vino <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
           <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
@@ -939,7 +939,7 @@ function attivaSuggestInput(inputId, campo){
   inp.addEventListener("input", () => {
     const q = inp.value.trim().toLowerCase();
     if(q.length < 2){ sug.style.display = "none"; sug.innerHTML = ""; return; }
-    const vals = valorDistinct(campo).filter(v => v.toLowerCase().indexOf(q) >= 0).slice(0, 6);
+    const vals = valorDistinct(campo).filter(v => v.toLowerCase().indexOf(q) >= 0 && v.toLowerCase() !== q).slice(0, 6);
     if(!vals.length){ sug.style.display = "none"; sug.innerHTML = ""; return; }
     sug.innerHTML = "";
     vals.forEach(v => {
@@ -1668,7 +1668,8 @@ function denMostra(){
   if(!box) return;
   denAttiva = -1;
   const res = (document.activeElement === inp) ? denCerca(inp.value) : [];
-  if(!res.length){ box.style.display = "none"; box.innerHTML = ""; return; }
+  const q = inp.value.trim().toLowerCase();
+  if(!res.length || res.some(r => r.nome.trim().toLowerCase() === q)){ box.style.display = "none"; box.innerHTML = ""; return; }
   box.innerHTML = res.map((r, i) =>
     '<div class="den-opt" data-i="' + i + '" onmousedown="event.preventDefault();denScegli(' + i + ');" style="padding:9px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;cursor:pointer;font-size:14px;color:#3a2b30;background:#fff;' + (i ? 'border-top:1px solid #f0e8e2;' : '') + '">' +
     '<span>' + r.nome + '</span><span style="font-size:11px;color:#a59890;flex:none;">' + r.liv + '</span></div>').join("");
@@ -2027,8 +2028,7 @@ function esciDaModifica(ev){
     dEl.dataset.val = iso;
     dEl.value = isoIT(iso);
     document.getElementById("ora").value = now.toTimeString().slice(0,5);
-    const b = document.getElementById("btnRipristinaDataOra");
-    if(b) b.style.display = "";
+    document.querySelectorAll(".btn-rip-dataora").forEach(function(b){ b.style.display = ""; });
   }
   sceltaSalvataggio = true;   // restiamo in modifica: a fondo compaiono i due pulsanti di scelta
   mostraSceltaSalvataggio();
@@ -2039,6 +2039,14 @@ function salvaScelta(nuova){
   sceltaSalvataggio = false;
   mostraSceltaSalvataggio();
 }
+function dataOraAdesso(){
+  const now = new Date();
+  const iso = now.toISOString().slice(0, 10);
+  const dEl = document.getElementById("data");
+  dEl.dataset.val = iso;
+  dEl.value = isoIT(iso);
+  document.getElementById("ora").value = now.toTimeString().slice(0,5);
+}
 function ripristinaDataOra(){
   if(!ripristinoDataOra) return;
   const dEl = document.getElementById("data");
@@ -2046,8 +2054,7 @@ function ripristinaDataOra(){
   dEl.dataset.val = iso;
   dEl.value = iso ? isoIT(iso) : "";
   document.getElementById("ora").value = ripristinoDataOra.ora || "";
-  const b = document.getElementById("btnRipristinaDataOra");
-  if(b) b.style.display = "none";
+  document.querySelectorAll(".btn-rip-dataora").forEach(function(b){ b.style.display = "none"; });
   ripristinoDataOra = null;
 }
 
@@ -2058,8 +2065,7 @@ function annullaModifica(){
   sceltaSalvataggio = false;
   forzaNuova = false;
   forzaAggiorna = false;
-  const btnRip = document.getElementById("btnRipristinaDataOra");
-  if(btnRip) btnRip.style.display = "none";
+  document.querySelectorAll(".btn-rip-dataora").forEach(function(b){ b.style.display = "none"; });
   exitEdit();
   mostraSceltaSalvataggio();
   const st = statoVuoto();
@@ -2916,8 +2922,7 @@ function applicaStato(st){
   forzaNuova = false;
   forzaAggiorna = false;
   mostraSceltaSalvataggio();
-  const btnRip = document.getElementById("btnRipristinaDataOra");
-  if(btnRip) btnRip.style.display = "none";
+  document.querySelectorAll(".btn-rip-dataora").forEach(function(b){ b.style.display = "none"; });
   if(editingId){
     document.getElementById("btnSalva").textContent = "💾 Aggiorna scheda";
     document.getElementById("btnCancelEdit").style.display = "block";
