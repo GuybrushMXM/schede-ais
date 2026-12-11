@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.15</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.16</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.15</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.16</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2508,6 +2508,8 @@ function aggiornaToggleFiltri(){
   btn.textContent = (attivi ? "● " : "") + "Filtri " + (aperto ? "▴" : "▾");
   btn.style.color = attivi ? "#c0392b" : "#8a7a72";
   btn.style.borderColor = attivi ? "#c0392b" : "#d8cfc7";
+  const sel = document.getElementById("btnSelezione");
+  if(sel) sel.style.display = (attivi || aperto) ? "none" : "";
 }
 function assicuraBarraFiltri(){
   const lista = document.getElementById("listaSchede");
@@ -2524,6 +2526,7 @@ function assicuraBarraFiltri(){
   wrap.innerHTML =
     '<div style="display:flex;gap:8px;margin-bottom:8px;">' +
     '<button type="button" id="filtriToggle" onclick="toggleFiltri()" style="flex:1;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer;">Filtri ▾</button>' +
+    '<button type="button" id="btnSelezione" onclick="entraSelezioneVuota()" style="flex:1;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer;">☑ Selezione</button>' +
     '<button type="button" id="btnRimuoviFiltri" onclick="azzeraFiltri()" style="flex:1;display:none;border:1px solid #d8cfc7;background:transparent;color:#8a7a72;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer;">✕ Rimuovi filtri</button>' +
     '</div>' +
     '<div id="filtriBarra" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:0;align-items:center;">' +
@@ -2773,6 +2776,8 @@ function aggiornaAzioniLista(a, tutte){
   }
   const btnRim = document.getElementById("btnRimuoviFiltri");
   if(btnRim) btnRim.style.display = (filtriAttivi && !selezioneAttiva) ? "" : "none";
+  const selBtn = document.getElementById("btnSelezione");
+  if(selBtn) selBtn.style.display = (filtriAttivi || document.getElementById("filtriBarra").style.display !== "none") ? "none" : "";
   const fw = document.getElementById("filtriWrap");
   if(fw) fw.style.display = selezioneAttiva ? "none" : "";
   const bs = document.getElementById("barraSelezione");
@@ -2807,6 +2812,13 @@ function entraSelezione(id){
   selezionate.add(String(id));
   schedaEspansa = null;   // il tocco seleziona, non apre la riga
   suppressClick = true; setTimeout(function(){ suppressClick = false; }, 500);   // evita che il "click" di rilascio deselezioni subito
+  aggiornaLista();
+}
+
+function entraSelezioneVuota(){
+  selezioneAttiva = true;
+  selezionate.clear();
+  schedaEspansa = null;
   aggiornaLista();
 }
 function toggleSelezionata(id){
