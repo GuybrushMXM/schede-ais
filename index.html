@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.14</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.15</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.14</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.15</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -3613,7 +3613,7 @@ async function syncTutto(){
     // (tipico del ripristino di un backup: non vanno cancellate, vanno ricaricate come nuove)
     const spariteSenzaTraccia = [];
     for(const x of load()){
-      if(x.sid && !server.has(x.sid) && cancellate.indexOf(x.sid) < 0) spariteSenzaTraccia.push(x);
+      if(x.sid && !light.has(x.sid) && cancellate.indexOf(x.sid) < 0) spariteSenzaTraccia.push(x);   // light = TUTTI gli id presenti sul server (server contiene solo i record scaricati interi in questa sync)
     }
     let ripristinaSparite = false;
     if(spariteSenzaTraccia.length > 2){
