@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.12</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.14</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.12</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.14</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -311,7 +311,7 @@
       <div><label>Luogo</label>
         <div style="position:relative;">
           <input id="luogo" style="width:100%;padding-right:38px;box-sizing:border-box;font-size:16px;">
-          <button type="button" onclick="prendiPosizione(this)" title="Usa la mia posione" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:none;border-radius:8px;background:var(--wine);color:#fff;font-size:13px;cursor:pointer;">📍</button>
+          <button type="button" onclick="prendiPosizione(this)" title="Usa la mia posizione" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:none;border-radius:8px;background:var(--wine);color:#fff;font-size:13px;cursor:pointer;">📍</button>
         </div>
       </div>
       <div style="flex:1.55;min-width:0;"><label>Data <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label><div style="position:relative;"><input id="data" type="text" placeholder="gg/mm/aaaa" inputmode="numeric" autocomplete="off" style="width:100%;padding-right:64px;box-sizing:border-box;font-size:16px;" onfocus="this.blur()" onclick="apriCalendario(event)" title="Tocca per aprire il calendario"><button type="button" class="btn-rip-dataora" onclick="ripristinaDataOra()" title="Ripristina data e ora precedenti" style="display:none;position:absolute;right:35px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:11px;line-height:1;">⏪</button><button type="button" onclick="dataOraAdesso()" title="Data e ora attuali" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:12px;line-height:1;">🔄</button></div></div>
@@ -2828,8 +2828,9 @@ function rigaCliccata(id){
 function listaSelezionate(){
   return load().filter(s => selezionate.has(String(s.id)));
 }
-/* il campo dati di PocketBase ha maxSize 5.000.000 byte: una scheda più grande non può essere condivisa (guardia in azioneCondividi) */
-const MAX_CONDIVISIONE_BYTES = 5000000;
+/* il campo dati della collection condivisioni ha maxSize 100.000 caratteri (diverso dai 5MB di schede.dati):
+   il JSON condiviso non può superarlo, altrimenti il server rifiuta la create (guardia in azioneCondividi) */
+const MAX_CONDIVISIONE_CARATTERI = 100000;
 /* rate limit condivisioni:create sul server: 10 richieste/ora per IP — il gruppo non può superarlo.
    La quota RIMANENTE la contiamo in locale (timestamp nell'ultima ora): se ne hai già fatte 4, il pulsante si disattiva a 6. */
 const MAX_CONDIVISIONI_ORA = 10;
@@ -2855,9 +2856,9 @@ function jsonSchedaCondivisione(s){
   return JSON.stringify(clone);
 }
 function schedaEntroLimiteCondivisione(s){
-  try{ return new Blob([jsonSchedaCondivisione(s)]).size <= MAX_CONDIVISIONE_BYTES; }catch(e){ return true; }
+  try{ return jsonSchedaCondivisione(s).length <= MAX_CONDIVISIONE_CARATTERI; }catch(e){ return true; }
 }
-/* pressione lunga (1s) su una scheda della lista per entrare in selezione */
+/* pressione lunga (500ms, tocco o mouse) su una scheda della lista per entrare in selezione */
 let lpTimer = null, lpStart = null;
 document.addEventListener("touchstart", function(e){
   if(selezioneAttiva) return;
@@ -2877,12 +2878,29 @@ document.addEventListener("touchstart", function(e){
     } else { clearTimeout(lpTimer); lpTimer = null; }
   }, {passive: true});
 });
+/* stessa pressione lunga con il mouse (per provare la selezione anche da desktop) */
+let lpMouseTimer = null;
+document.addEventListener("mousedown", function(e){
+  if(selezioneAttiva) return;
+  const item = e.target.closest ? e.target.closest(".saved-item") : null;
+  if(!item || e.button !== 0) return;
+  const listaEl = document.getElementById("listaSchede");
+  if(!listaEl || !listaEl.contains(item)) return;
+  if(e.target.closest("button")) return;
+  lpMouseTimer = setTimeout(function(){ lpMouseTimer = null; entraSelezione(item.getAttribute("data-id")); }, 500);
+});
+["mouseup","mousemove"].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    if(lpMouseTimer){ clearTimeout(lpMouseTimer); lpMouseTimer = null; }
+  });
+});
 function azioneCancella(){ if(selezioneAttiva) cancellaSelezionate(); else cancellaTutto(); }
 function azioneStampa(){ if(selezioneAttiva) stampaSelezionate(); else stampaTutto(); }
-async function azioneCondividi(){
-  const a = selezioneAttiva ? listaSelezionate() : load().filter(schedaFiltrata);
+async function azioneCondividi(listaEsplicita){
+  let a = listaEsplicita || (selezioneAttiva ? listaSelezionate() : load().filter(schedaFiltrata));
   if(!a.length){ alert(selezioneAttiva ? "Seleziona almeno una scheda." : "Nessuna scheda in visione."); return; }
-  if(!pb || !pb.authStore.isValid){ alert("Serve il login Google per condividere."); return; }
+  if(!pb || !pb.authStore.isValid){ alert("Serve l'accesso con un account per condividere."); return; }
+  if(typeof utenteVerificato === "function" && !utenteVerificato()){ alert("Serve un account con email verificata per condividere: verifica l'email dal menu utente (✉️ Reinvia email di verifica)."); return; }
   const email = prompt("Email dell'utente con cui condividere " + (a.length > 1 ? "queste " + a.length + " schede" : "questa scheda") + ":");
   if(email === null) return;
   const em = email.trim().toLowerCase();
@@ -2890,8 +2908,8 @@ async function azioneCondividi(){
   const troppoGrandi = a.filter(s => !schedaEntroLimiteCondivisione(s));
   if(troppoGrandi.length){
     const restano = a.length - troppoGrandi.length;
-    if(!restano){ alert("Nessuna di queste schede è condivisibile: superano il limite di 5 MB per scheda sul server."); return; }
-    if(!confirm(troppoGrandi.length + (troppoGrandi.length === 1 ? " scheda supera" : " schede superano") + " il limite di 5 MB per scheda sul server e sarà saltata. Condividere le altre " + restano + "?")) return;
+    if(!restano){ alert("Nessuna di queste schede è condivisibile: superano il limite di 100.000 caratteri per scheda sul server."); return; }
+    if(!confirm(troppoGrandi.length + (troppoGrandi.length === 1 ? " scheda supera" : " schede superano") + " il limite di 100.000 caratteri per scheda sul server e sarà saltata. Condividere le altre " + restano + "?")) return;
     a = a.filter(s => schedaEntroLimiteCondivisione(s));
   }
   const rimasteQuota = Math.max(0, MAX_CONDIVISIONI_ORA - quotaCondivisioniUsata());
@@ -3384,21 +3402,8 @@ function utenteVerificato(){
 async function condividiScheda(id){
   const s = load().find(x => String(x.id) === String(id));
   if(!s) return;
-  const email = prompt("Email dell'utente con cui condividere questa scheda:");
-  if(email === null) return;
-  const em = email.trim().toLowerCase();   // normalizzata: il confronto con la regola PB e case-insensitive per costruzione
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ alert("Inserisci un'email valida."); return; }
-  const m = pb.authStore.model;
-  const clone = JSON.parse(JSON.stringify(s));
-  delete clone.sid; delete clone.foto; delete clone.fotoCache;   // la copia e nuova: nessun legame col record originale
-  try{
-    await pb.collection("condivisioni").create({email: em, dati: JSON.stringify(clone), mittente: (m.name || m.email || ""), mittenteEmail: (m.email || "")});
-    alert("Scheda condivisa con " + em + "!\n\nSe l'email corrisponde a un utente registrato, la troverà tra le condivisioni da approvare alla prossima sincronizzazione.");
-  }catch(e){
-    alert("Condivisione non riuscita: " + (e && e.message ? e.message : e) + "\n\nServe la collection 'condivisioni' su PocketBase (vedi documentazione del progetto).");
-  }
+  azioneCondividi([s]);   // stessi controlli del bottone in fondo: verifica email, limite 100.000 caratteri, quota oraria
 }
-
 /* ---- normalizzazione schede da fonti esterne (condivisioni, pull server):
       whitelist dei campi + coercizione a tipi sicuri: una scheda malformata non può rompere la lista ---- */
 function normalizzaScheda(s){
@@ -3604,6 +3609,16 @@ async function syncTutto(){
     const risultato = [];
     const visti = new Set();
     const cancellate = loadDel();
+    // F18: schede che erano sul server (sid) ma ora mancano SENZA tomba = sparite senza traccia
+    // (tipico del ripristino di un backup: non vanno cancellate, vanno ricaricate come nuove)
+    const spariteSenzaTraccia = [];
+    for(const x of load()){
+      if(x.sid && !server.has(x.sid) && cancellate.indexOf(x.sid) < 0) spariteSenzaTraccia.push(x);
+    }
+    let ripristinaSparite = false;
+    if(spariteSenzaTraccia.length > 2){
+      ripristinaSparite = await confermaAsync("Sul server risultano sparite " + spariteSenzaTraccia.length + " schede che non risultano mai state cancellate (tipico di un ripristino di backup): vuoi ricaricarle come NUOVE schede?\n\nOK = le ritrovi tutte (verranno ricreate sul server)\nAnnulla = vengono tolte anche da questo dispositivo");
+    }
     for(const s of load()){
       if(!s.sid){
         // nuova scheda: creala sul server
@@ -3639,10 +3654,20 @@ async function syncTutto(){
           risultato.push(s);
           continue;
         }
-        // nessuna copia esistente: la scheda era sul server (c'è il sid) ma ora manca →
-        // è stata ELIMINATA da un altro dispositivo: non ricrearla, eliminala anche qui.
-        // (le schede mai arrivate sul server non hanno sid e seguono il ramo "nuova scheda")
-        console.warn("sync: scheda", s.id, "eliminata altrove (sid", s.sid, "assente sul server): rimossa da questo dispositivo");
+        // nessuna copia esistente: la scheda era sul server (c'è il sid) ma ora manca
+        if(cancellate.indexOf(s.sid) >= 0 || !ripristinaSparite){
+          // eliminata da un altro dispositivo (c'è la tomba) oppure ripristino rifiutato: eliminala anche qui
+          console.warn("sync: scheda", s.id, "eliminata altrove (sid", s.sid, "assente sul server): rimossa da questo dispositivo");
+          continue;
+        }
+        // sparita senza traccia (es. ripristino di un backup) e confermato il ripristino: ricaricala come nuova
+        try{
+          const rec = await pb.collection("schede").create({user: uid, dati: JSON.stringify(s)});
+          s.sid = rec.id;
+          nuovoMemo[rec.id] = {u: rec.updated, a: (s.aggiornata || "")};
+          console.warn("sync: scheda", s.id, "ripristinata sul server con nuovo sid", rec.id);
+        }catch(e){ console.warn("sync ripristino", e); errori.push(e); }
+        risultato.push(s);
         continue;
       }
       visti.add(s.sid);
@@ -3812,9 +3837,16 @@ function dopoLogin(){
   syncTutto();
 }
 
-function logout(){
+/* pulizia completa dei dati locali del dispositivo (S1): senza questo, la copia di riserva
+   nella Cache API ripristinerebbe la sessione da sola al prossimo avvio */
+async function pulisciDatiLocali(){
+  try{ localStorage.clear(); }catch(e){}
+  try{ if(typeof caches !== "undefined") await caches.delete(CACHE_PERSIST); }catch(e){}
+}
+async function logout(){
   if(pb) pb.authStore.clear();
   cancellaAuthCookie();
+  await pulisciDatiLocali();
   location.reload();
 }
 
@@ -3836,9 +3868,8 @@ async function eliminaAccount(){
     alert("Eliminazione non riuscita: " + (e && e.message ? e.message : e));
     return;
   }
-  // 3. pulizia locale di questo dispositivo
-  try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_DEL); }catch(_e){}
-  cancellaAuthCookie();
+  // 3. pulizia locale di questo dispositivo: TUTTO, inclusa la copia di riserva nella Cache API
+  await pulisciDatiLocali();
   alert("Account eliminato. Tutti i dati sono stati cancellati.");
   location.reload();
 }
