@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.24</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.25</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.24</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.25</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2954,7 +2954,7 @@ async function azioneCondividi(listaEsplicita){
   }
   alert(ok + (ok === 1 ? " scheda condivisa" : " schede condivise") + " con " + em + "!" + (ko ? "\n\n" + ko + " non riuscite: riprova dopo una sincronizzazione." : "\n\nIl destinatario le troverà tra le condivisioni da approvare alla prossima sincronizzazione."));
 }
-function cancellaSelezionate(){
+async function cancellaSelezionate(){
   const a = listaSelezionate();
   if(!a.length) return;
   if(!confirm("Eliminare le " + a.length + " schede selezionate?")) return;
@@ -2962,7 +2962,7 @@ function cancellaSelezionate(){
   a.forEach(s => { daElim[String(s.id)] = true; });
   const sids = a.map(s => s.sid).filter(Boolean);
   storeDel(loadDel().concat(sids));
-  sids.forEach(sid => syncDelete(sid));
+  for(const sid of sids){ try{ await syncDelete(sid); }catch(e){ console.warn("cancella gruppo", e); } }
   if(!store(load().filter(s => !daElim[String(s.id)]))) alertSalvataggioFallito();
   selezioneAttiva = false; selezionate.clear();
   aggiornaLista();
@@ -2981,7 +2981,7 @@ async function elimina(id){
   syncTutto();
 }
 
-function cancellaTutto(){
+async function cancellaTutto(){
   const tutte = load();
   const a = tutte.filter(schedaFiltrata);
   if(!a.length) return;
@@ -3545,7 +3545,7 @@ async function syncTutto(){
     // 0. ritenta le cancellazioni rimaste pendenti (es. fatte mentre si era offline)
     for(const sid of loadDel().slice()){
       try{
-        await pb.collection("schede").delete(sid);
+        await eliminaSchedaSulServer(sid);
         storeDel(loadDel().filter(x => x !== sid));
       }catch(e){ /* ancora non riuscita: riprova alla prossima sync */ }
     }
@@ -3640,7 +3640,7 @@ async function syncTutto(){
     }
     const spariteSenzaTraccia = candidatiSparite.filter(x => !tombeServer.has(String(x.sid)));
     let ripristinaSparite = false;
-    if(spariteSenzaTraccia.length > 2){
+    if(spariteSenzaTraccia.length > 0){
       ripristinaSparite = await confermaAsync("Sul server risultano sparite " + spariteSenzaTraccia.length + " schede che non risultano mai state cancellate (tipico di un ripristino di backup): vuoi ricaricarle come NUOVE schede?\n\nOK = le ritrovi tutte (verranno ricreate sul server)\nAnnulla = vengono tolte anche da questo dispositivo");
     }
     for(const s of load()){
@@ -3795,11 +3795,24 @@ async function pulisciInvitiScaduti(){
     }
     try{ localStorage.setItem("ais_pulizia_inviti", oggi); }catch(e){}   // segna il giro anche quando non c'era nulla da eliminare
     try{
-      const tombeVecchie = await pb.collection("eliminazioni").getFullList({ filter: pb.filter("created < {:d}", { d: limite }), requestKey: null });
+      const limiteTombe = new Date(Date.now() - 365*24*60*60*1000).toISOString().replace("T", " ");
+      const tombeVecchie = await pb.collection("eliminazioni").getFullList({ filter: pb.filter("created < {:d}", { d: limiteTombe }), requestKey: null });
       for(const tb of (tombeVecchie || [])){ try{ await pb.collection("eliminazioni").delete(tb.id); }catch(e){} }
     }catch(e){ console.warn("pulizia tombe", e); }
     if(scaduti && scaduti.length) console.log("inviti scaduti eliminati:", scaduti.length);
   }catch(e){ console.warn("pulizia inviti", e); }
+}
+
+/* unica strada per cancellare sul server: PRIMA la tomba (non si perde mai), POI la scheda.
+   404 = già assente (ok). requestKey null = la richiesta non è annullabile dalla sync che parte dopo. */
+async function eliminaSchedaSulServer(sid){
+  try{ await pb.collection("eliminazioni").create({user: pb.authStore.model.id, sid: sid}, {requestKey: null}); }catch(e){ console.warn("tomb server", e); }
+  try{
+    await pb.collection("schede").delete(sid, {requestKey: null});
+  }catch(e){
+    if(e && e.status === 404) return;
+    throw e;
+  }
 }
 
 async function syncDelete(sid){
@@ -3807,10 +3820,8 @@ async function syncDelete(sid){
   if(!navigator.onLine) return;
   if(!utenteVerificato()) return; // riprova dopo la verifica
   try{
-    await pb.collection("schede").delete(sid);
+    await eliminaSchedaSulServer(sid);
     storeDel(loadDel().filter(x => x !== sid));
-    // tomba SUL SERVER: ogni mio dispositivo saprà che questo sid è stato cancellato (F18)
-    try{ await pb.collection("eliminazioni").create({user: pb.authStore.model.id, sid: sid}); }catch(e){ console.warn("tomb server", e); }
   }catch(e){ console.warn("sync del", e); }
 }
 
@@ -3883,8 +3894,12 @@ async function logout(){
     const mm = memoAttuale[String(s.sid)];
     return !mm || String(mm.a || "") !== String(s.aggiornata || "");
   });
-  if(nonSalvate.length){
-    if(!confirm(nonSalvate.length + (nonSalvate.length === 1 ? " scheda non è ancora salvata sul server" : " schede non sono ancora salvate sul server") + ": uscendo verranno PERSE da questo dispositivo.\n\nUscire lo stesso?")) return;
+  const tombePendenti = loadDel().length;
+  if(nonSalvate.length || tombePendenti){
+    const pezzi = [];
+    if(nonSalvate.length) pezzi.push(nonSalvate.length + (nonSalvate.length === 1 ? " scheda non salvata sul server" : " schede non salvate sul server"));
+    if(tombePendenti) pezzi.push(tombePendenti + (tombePendenti === 1 ? " cancellazione non ancora registrata sul server" : " cancellazioni non ancora registrate sul server"));
+    if(!confirm(pezzi.join(" e ") + ": uscendo si perdono.\n\nUscire lo stesso?")) return;
   }
   if(pb) pb.authStore.clear();
   cancellaAuthCookie();
@@ -4067,7 +4082,7 @@ function aggiornaMenuUtente(){
   const bd = document.getElementById("btnDiag");
   if(bd){
     const email = ((pb && pb.authStore.model && pb.authStore.model.email) || "").toLowerCase();
-    bd.style.display = (pb.authStore.model.admin === true || email === "valerio.favale@gmail.com") ? "" : "none";
+    bd.style.display = (pb.authStore.model.admin === true) ? "" : "none";
   }
 }
 document.addEventListener("click", function(ev){
