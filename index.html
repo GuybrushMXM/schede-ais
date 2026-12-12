@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.20</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.22</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.20</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.22</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -407,8 +407,8 @@
 <div id="printModal" class="pmodal" onclick="if(event.target===this)closeStampa()">
   <div class="mbox">
     <h3>🖨️ Cosa vuoi stampare?</h3>
-    <button class="btn btn-soft" onclick="scegliStampa('punti')">Scheda di valutazione a punti</button>
     <button class="btn btn-soft" onclick="scegliStampa('desc')">Scheda analitico-descrittiva</button>
+    <button class="btn btn-soft" onclick="scegliStampa('punti')">Scheda di valutazione a punti</button>
     <button class="btn btn-primary" onclick="scegliStampa('tutto')">Entrambe</button>
     <button class="btn btn-danger" onclick="closeStampa()">Annulla</button>
   </div>
@@ -418,8 +418,8 @@
   <div class="mbox">
     <h3>🖨️ Stampa multipla</h3>
     <p id="printMultiInfo" style="font-size:13px;color:#8a7a72;margin:0 0 10px;"></p>
-    <button class="btn btn-soft" onclick="scegliStampaMulti('punti')">Valutazione a punti</button>
     <button class="btn btn-soft" onclick="scegliStampaMulti('desc')">Analitico-descrittiva</button>
+    <button class="btn btn-soft" onclick="scegliStampaMulti('punti')">Valutazione a punti</button>
     <button class="btn btn-primary" onclick="scegliStampaMulti('tutto')">Entrambe</button>
     <button class="btn btn-danger" onclick="closeStampaMulti()">Annulla</button>
   </div>
@@ -3222,8 +3222,10 @@ function nuovaScheda(){
 
 /* ---- piano B di persistenza: Cache API (sopravvive anche con cookie bloccati o localStorage svuotato) ---- */
 const CACHE_PERSIST = "ais-persist";
+let uscitaInCorso = false;
 function cacheSalva(chiave, valore){
   try{
+    if(uscitaInCorso) return; // S1b: durante l'uscita non riscrivere la riserva dopo la pulizia
     if(typeof caches !== "undefined")
       caches.open(CACHE_PERSIST).then(c => c.put(chiave, new Response(valore))).catch(() => {});
   }catch(e){}
@@ -3629,10 +3631,16 @@ async function syncTutto(){
     const cancellate = loadDel();
     // F18: schede che erano sul server (sid) ma ora mancano SENZA tomba = sparite senza traccia
     // (tipico del ripristino di un backup: non vanno cancellate, vanno ricaricate come nuove)
-    const spariteSenzaTraccia = [];
-    for(const x of load()){
-      if(x.sid && !light.has(x.sid) && cancellate.indexOf(x.sid) < 0) spariteSenzaTraccia.push(x);   // light = TUTTI gli id presenti sul server (server contiene solo i record scaricati interi in questa sync)
+    // F18: tombe SUL SERVER = sids cancellati da QUALUNQUE mio dispositivo (risolve il falso "ripristino di backup")
+    const candidatiSparite = load().filter(x => x.sid && !light.has(x.sid) && cancellate.indexOf(x.sid) < 0);
+    const tombeServer = new Set();
+    if(candidatiSparite.length){
+      try{
+        const listaTombe = await pb.collection("eliminazioni").getFullList({requestKey: null});
+        (listaTombe || []).forEach(r => tombeServer.add(String(r.sid)));
+      }catch(e){ console.warn("eliminazioni", e); }
     }
+    const spariteSenzaTraccia = candidatiSparite.filter(x => !tombeServer.has(String(x.sid)));
     let ripristinaSparite = false;
     if(spariteSenzaTraccia.length > 2){
       ripristinaSparite = await confermaAsync("Sul server risultano sparite " + spariteSenzaTraccia.length + " schede che non risultano mai state cancellate (tipico di un ripristino di backup): vuoi ricaricarle come NUOVE schede?\n\nOK = le ritrovi tutte (verranno ricreate sul server)\nAnnulla = vengono tolte anche da questo dispositivo");
@@ -3673,7 +3681,7 @@ async function syncTutto(){
           continue;
         }
         // nessuna copia esistente: la scheda era sul server (c'è il sid) ma ora manca
-        if(cancellate.indexOf(s.sid) >= 0 || !ripristinaSparite){
+        if(cancellate.indexOf(s.sid) >= 0 || tombeServer.has(String(s.sid)) || !ripristinaSparite){
           // eliminata da un altro dispositivo (c'è la tomba) oppure ripristino rifiutato: eliminala anche qui
           console.warn("sync: scheda", s.id, "eliminata altrove (sid", s.sid, "assente sul server): rimossa da questo dispositivo");
           continue;
@@ -3788,6 +3796,10 @@ async function pulisciInvitiScaduti(){
       try{ await pb.collection("condivisioni").delete(inv.id); }catch(e){}
     }
     try{ localStorage.setItem("ais_pulizia_inviti", oggi); }catch(e){}   // segna il giro anche quando non c'era nulla da eliminare
+    try{
+      const tombeVecchie = await pb.collection("eliminazioni").getFullList({ filter: pb.filter("created < {:d}", { d: limite }), requestKey: null });
+      for(const tb of (tombeVecchie || [])){ try{ await pb.collection("eliminazioni").delete(tb.id); }catch(e){} }
+    }catch(e){ console.warn("pulizia tombe", e); }
     if(scaduti && scaduti.length) console.log("inviti scaduti eliminati:", scaduti.length);
   }catch(e){ console.warn("pulizia inviti", e); }
 }
@@ -3799,6 +3811,8 @@ async function syncDelete(sid){
   try{
     await pb.collection("schede").delete(sid);
     storeDel(loadDel().filter(x => x !== sid));
+    // tomba SUL SERVER: ogni mio dispositivo saprà che questo sid è stato cancellato (F18)
+    try{ await pb.collection("eliminazioni").create({user: pb.authStore.model.id, sid: sid}); }catch(e){ console.warn("tomb server", e); }
   }catch(e){ console.warn("sync del", e); }
 }
 
@@ -3835,7 +3849,7 @@ function dopoLogin(){
   try{ uidPrima = localStorage.getItem("ais_uid") || ""; }catch(e){}
   if(uidAdesso !== uidPrima){
     try{
-      store(load().filter(s => !s.sid));
+      store([]); // S1c: cambio utente = pulizia totale: le schede senza sid del vecchio utente NON devono finire nel nuovo account
       if(typeof caches !== "undefined") caches.delete(CACHE_PERSIST);
       memSchede = null;
     }catch(e){}
@@ -3858,10 +3872,22 @@ function dopoLogin(){
 /* pulizia completa dei dati locali del dispositivo (S1): senza questo, la copia di riserva
    nella Cache API ripristinerebbe la sessione da sola al prossimo avvio */
 async function pulisciDatiLocali(){
+  uscitaInCorso = true; // S1b: blocca ogni riscrittura della riserva durante la pulizia
   try{ localStorage.clear(); }catch(e){}
   try{ if(typeof caches !== "undefined") await caches.delete(CACHE_PERSIST); }catch(e){}
 }
 async function logout(){
+  // S1a: prima di uscire prova a spingere tutto sul server; se restano schede non salvate, avvisa
+  try{ if(pb && pb.authStore.isValid && utenteVerificato()) await syncTutto(); }catch(e){}
+  const memoAttuale = loadSyncMemo();
+  const nonSalvate = load().filter(s => {
+    if(!s.sid) return true;
+    const mm = memoAttuale[String(s.sid)];
+    return !mm || String(mm.a || "") !== String(s.aggiornata || "");
+  });
+  if(nonSalvate.length){
+    if(!confirm(nonSalvate.length + (nonSalvate.length === 1 ? " scheda non è ancora salvata sul server" : " schede non sono ancora salvate sul server") + ": uscendo verranno PERSE da questo dispositivo.\n\nUscire lo stesso?")) return;
+  }
   if(pb) pb.authStore.clear();
   cancellaAuthCookie();
   await pulisciDatiLocali();
@@ -4043,7 +4069,7 @@ function aggiornaMenuUtente(){
   const bd = document.getElementById("btnDiag");
   if(bd){
     const email = ((pb && pb.authStore.model && pb.authStore.model.email) || "").toLowerCase();
-    bd.style.display = (email === "valerio.favale@gmail.com") ? "" : "none";
+    bd.style.display = (pb.authStore.model.admin === true || email === "valerio.favale@gmail.com") ? "" : "none";
   }
 }
 document.addEventListener("click", function(ev){
