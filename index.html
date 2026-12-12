@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.22</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.24</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.22</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.24</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -293,7 +293,6 @@
     <p id="loginMsg"></p>
     <div id="loginInfo" style="font-size:11px;color:#8a7a72;margin-top:8px;min-height:14px;"></div>
     <a href="#" onclick="usaOffline();return false;">Continua solo su questo dispositivo</a>
-    <p style="font-size:10px;color:#8a7a72;margin-top:16px;line-height:1.45;">Privacy: le schede sono salvate sul tuo server personale (PocketBase) e nella memoria di questo dispositivo. Il pulsante 📍 converte le coordinate in indirizzo tramite OpenStreetMap (Nominatim): solo in quel caso le coordinate GPS lasciano il dispositivo.</p>
   </div>
 </div>
 
@@ -1993,7 +1992,7 @@ function salvaScheda(){
       syncTutto();
       exitEdit();
       aggiornaLista();
-      alert("Dati generali modificati (" + cambiati.join(", ") + "): creata NUOVA scheda ✔ Quella precedente resta invariata.");
+      alert("Creata NUOVA scheda ✔\nQuella precedente resta invariata.");
     } else {
       // dati generali intatti: aggiorna la scheda esistente
       s.id = editingId;
@@ -3381,8 +3380,7 @@ let pb = null;
               if(p.exp) scad = new Date(p.exp * 1000);
             }
           }catch(_e){}
-          if(!rawAuth) info.textContent = "(nessuna sessione salvata su questo dispositivo: il browser ha cancellato i dati del sito)";
-          else if(scad && scad.getTime() < Date.now()) info.textContent = "(sessione scaduta il " + scad.toLocaleDateString("it-IT") + " alle " + scad.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + " — il token non ha durato 30 giorni)";
+          if(scad && scad.getTime() < Date.now()) info.textContent = "(sessione scaduta il " + scad.toLocaleDateString("it-IT") + " alle " + scad.toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + " — il token non ha durato 30 giorni)";
           else info.textContent = "(sessione presente ma non valida: da diagnosticare insieme)";
         }
       }catch(_e){}
