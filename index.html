@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.25</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.26</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.25</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.26</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -2994,7 +2994,7 @@ async function cancellaTutto(){
   a.forEach(s => { daEliminare[String(s.id)] = true; });
   const sids = a.map(s => s.sid).filter(Boolean);
   storeDel(loadDel().concat(sids));
-  sids.forEach(sid => syncDelete(sid));
+  for(const sid of sids){ try{ await syncDelete(sid); }catch(e){ console.warn("cancella tutto", e); } }
   store(tutte.filter(s => !daEliminare[String(s.id)]));
   paginaCorrente = 1;
   aggiornaLista();
@@ -3731,15 +3731,15 @@ async function syncTutto(){
       if(idLocali.has(String(srv.id))){
         // copia duplicata sul server di una scheda che ho già in locale: eliminala (con tomba, per gli altri dispositivi)
         storeDel(loadDel().concat(sid));
-        pb.collection("schede").delete(sid)
+        eliminaSchedaSulServer(sid)
           .then(() => storeDel(loadDel().filter(x => x !== sid)))
-          .catch(() => {});
+          .catch(() => {});   // tomba o delete fallita: il sid resta in sospeso e il passo 0 riprova
         return;
       }
       if(ancoraPendenti.indexOf(sid) >= 0){
-        pb.collection("schede").delete(sid)
+        eliminaSchedaSulServer(sid)
           .then(() => storeDel(loadDel().filter(x => x !== sid)))
-          .catch(() => {});
+          .catch(() => {});   // tomba o delete fallita: il sid resta in sospeso e si riprova alla prossima sync
         return;
       }
       risultato.push(srv);
@@ -3806,7 +3806,7 @@ async function pulisciInvitiScaduti(){
 /* unica strada per cancellare sul server: PRIMA la tomba (non si perde mai), POI la scheda.
    404 = già assente (ok). requestKey null = la richiesta non è annullabile dalla sync che parte dopo. */
 async function eliminaSchedaSulServer(sid){
-  try{ await pb.collection("eliminazioni").create({user: pb.authStore.model.id, sid: sid}, {requestKey: null}); }catch(e){ console.warn("tomb server", e); }
+  await pb.collection("eliminazioni").create({user: pb.authStore.model.id, sid: sid}, {requestKey: null}); // se la tomba fallisce NON cancellare: il sid resta in sospeso e si riprova (una tomba doppia non fa danni)
   try{
     await pb.collection("schede").delete(sid, {requestKey: null});
   }catch(e){
@@ -3918,6 +3918,11 @@ async function eliminaAccount(){
     try{
       const recs = await pb.collection("schede").getFullList({ requestKey: null });
       for(const r of recs){ try{ await pb.collection("schede").delete(r.id); }catch(_e){} }
+    }catch(_e){}
+    // 1b. cancella gli inviti che ho INVIATO e che nessuno ha accettato: la regola Delete lo permette (mittenteEmail), altrimenti resterebbero sul server per sempre con email e scheda dentro
+    try{
+      const inviti = await pb.collection("condivisioni").getFullList({ filter: pb.filter("mittenteEmail:lower = {:e}", { e: String(m.email || "").toLowerCase() }), requestKey: null });
+      for(const iv of (inviti || [])){ try{ await pb.collection("condivisioni").delete(iv.id); }catch(_e){} }
     }catch(_e){}
     // 2. cancella il record utente
     await pb.collection("users").delete(m.id);
