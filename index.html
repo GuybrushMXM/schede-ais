@@ -784,6 +784,9 @@ function sincronizzaBottoni(){
   });
 }
 
+const MAPPA_TIPO_OLD = {"Rosso fermo":"Rosso Fermo","Rosso frizzante":"Rosso Frizzante","Spumante rosso":"Rosso Spumante","Bianco fermo":"Bianco Fermo","Bianco frizzante":"Bianco Frizzante","Spumante bianco":"Bianco Spumante","Rosato fermo":"Rosato Fermo","Rosato frizzante":"Rosato Frizzante","Spumante rosato":"Rosato Spumante","Vino dolce / passito":"Vino Dolce/Passito","Liquoroso":"Vino Liquoroso","Rosato":"Rosato Fermo","Rosato spumante":"Rosato Spumante"};
+function TIPO_NORMALIZZATA(v){ return MAPPA_TIPO_OLD[v] || v; }
+
 function aggiornaVisibilita(){
   const t = document.getElementById("tipologia").value;
   const MAPPA = {
@@ -813,8 +816,6 @@ function aggiornaVisibilita(){
     "Rosato":               {colore:["coloreR"], friz:false},
     "Rosato spumante":      {colore:["coloreR"], friz:true}
   };
-  const MAPPA_TIPO_OLD = {"Rosso fermo":"Rosso Fermo","Rosso frizzante":"Rosso Frizzante","Spumante rosso":"Rosso Spumante","Bianco fermo":"Bianco Fermo","Bianco frizzante":"Bianco Frizzante","Spumante bianco":"Bianco Spumante","Rosato fermo":"Rosato Fermo","Rosato frizzante":"Rosato Frizzante","Spumante rosato":"Rosato Spumante","Vino dolce / passito":"Vino Dolce/Passito","Liquoroso":"Vino Liquoroso","Rosato":"Rosato Fermo","Rosato spumante":"Rosato Spumante"};
-  function TIPO_NORMALIZZATA(v){ return MAPPA_TIPO_OLD[v] || v; }
   const conf = MAPPA[t];
   ["coloreB","coloreR","coloreRo"].forEach(id => setVis(id, !!conf && conf.colore.indexOf(id) >= 0));
   setVis("consistenza", !!conf && !conf.friz);
