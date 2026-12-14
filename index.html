@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.28</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.29</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.28</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.29</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -674,16 +674,26 @@ function setVis(id, show){
   }
 }
 
-/* riduce il font SOLO dei bottoni le cui parole non entrano su una riga (es. Astringente, Abbastanza Limpido) */
+/* riduce il font SOLO dei bottoni le cui parole non entrano su una riga (es. Astringente, Abbastanza Limpido).
+   Misura col canvas (non dipende da scrollWidth, inaffidabile nella PWA iOS): restringe finché il testo entra nella larghezza utile. */
 function adattaFontScelte(){
+  const canvas = adattaFontScelte._c || (adattaFontScelte._c = document.createElement("canvas"));
+  const ctx = canvas.getContext("2d");
   document.querySelectorAll(".optbtn").forEach(b => {
     b.style.whiteSpace = "nowrap";
-    b.style.fontSize = "";
-    let size = parseFloat(getComputedStyle(b).fontSize) || 13;
-    while(b.scrollWidth > b.clientWidth + 1 && size > 9){
+    const cs = getComputedStyle(b);
+    const base = parseFloat(cs.fontSize) || 13;
+    const fam = cs.fontFamily || "inherit";
+    const weight = cs.fontWeight || "400";
+    const w = Math.max(10, b.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+    const txt = b.textContent || "";
+    let size = base;
+    ctx.font = weight + " " + size + "px " + fam;
+    while(size > 9 && ctx.measureText(txt).width > w){
       size -= 0.5;
-      b.style.fontSize = size + "px";
+      ctx.font = weight + " " + size + "px " + fam;
     }
+    b.style.fontSize = (size < base ? size : "") + "px";
   });
 }
 let _resizeTimer = null;
@@ -3029,7 +3039,8 @@ function showTab(id, btn){
   document.getElementById(id).classList.add("active");
   btn.classList.add("active");
   if(id === "scarica") aggiornaLista();
-  setTimeout(adattaFontScelte, 0);
+  requestAnimationFrame(adattaFontScelte);
+  setTimeout(adattaFontScelte, 400);
 }
 
 /* ---- tab multipli: ogni scheda aperta ha un tab con stato proprio ---- */
