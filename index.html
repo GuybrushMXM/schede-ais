@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.29</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.30</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.29</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.30</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -680,13 +680,20 @@ function adattaFontScelte(){
   const canvas = adattaFontScelte._c || (adattaFontScelte._c = document.createElement("canvas"));
   const ctx = canvas.getContext("2d");
   document.querySelectorAll(".optbtn").forEach(b => {
-    b.style.whiteSpace = "nowrap";
     const cs = getComputedStyle(b);
     const base = parseFloat(cs.fontSize) || 13;
     const fam = cs.fontFamily || "inherit";
     const weight = cs.fontWeight || "400";
     const w = Math.max(10, b.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
     const txt = b.textContent || "";
+    if(txt.indexOf(" ") >= 0){
+      // più parole (Mod. Morbido, Poco Tannico, Di Corpo Pieno): va a capo, font invariato
+      b.style.whiteSpace = "normal";
+      b.style.fontSize = "";
+      return;
+    }
+    // parola singola lunga (Astringente, Accettabile, Eccellente...): riduci SOLO lei finché entra su una riga
+    b.style.whiteSpace = "nowrap";
     let size = base;
     ctx.font = weight + " " + size + "px " + fam;
     while(size > 9 && ctx.measureText(txt).width > w){
