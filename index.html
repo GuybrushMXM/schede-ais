@@ -148,7 +148,7 @@
   .subchip{
     flex:1 0 auto; min-width:0; padding:7px 3px; border:1px solid var(--line); border-radius:12px;
     background:#fff; font-size:clamp(10px, 3vw, 12.5px); font-weight:600; color:var(--text); cursor:pointer;
-    text-align:center; white-space:normal; line-height:1.25; overflow-wrap:break-word;
+    text-align:center; white-space:normal; line-height:1.25; overflow-wrap:break-word; overflow:hidden;
     text-transform:capitalize;
   }
   .subchip.on{background:var(--wine); color:#fff; border-color:var(--wine);}
@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.26</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.28</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.26</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.28</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -673,6 +673,27 @@ function setVis(id, show){
     }
   }
 }
+
+/* riduce il font SOLO dei bottoni le cui parole non entrano su una riga (es. Astringente, Abbastanza Limpido) */
+function adattaFontScelte(){
+  document.querySelectorAll(".optbtn").forEach(b => {
+    b.style.whiteSpace = "nowrap";
+    b.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(b).fontSize) || 13;
+    while(b.scrollWidth > b.clientWidth + 1 && size > 9){
+      size -= 0.5;
+      b.style.fontSize = size + "px";
+    }
+  });
+}
+let _resizeTimer = null;
+window.addEventListener("resize", function(){
+  clearTimeout(_resizeTimer);
+  _resizeTimer = setTimeout(adattaFontScelte, 150);
+});
+window.addEventListener("orientationchange", function(){
+  setTimeout(adattaFontScelte, 300);
+});
 
 function campoVisibile(el){
   if(el.type === "hidden"){
@@ -3008,6 +3029,7 @@ function showTab(id, btn){
   document.getElementById(id).classList.add("active");
   btn.classList.add("active");
   if(id === "scarica") aggiornaLista();
+  setTimeout(adattaFontScelte, 0);
 }
 
 /* ---- tab multipli: ogni scheda aperta ha un tab con stato proprio ---- */
@@ -3914,17 +3936,12 @@ async function eliminaAccount(){
   if(!confirm("Eliminare DEFINITIVAMENTE " + nome + "?\n\nVerranno cancellate per sempre tutte le schede salvate sul server e su questo dispositivo. L'operazione non è reversibile.")) return;
   if(!confirm("Ultima conferma: tutti i dati andranno persi. Procedere?")) return;
   try{
-    // 1. cancella tutte le schede dell'utente dal server
-    try{
-      const recs = await pb.collection("schede").getFullList({ requestKey: null });
-      for(const r of recs){ try{ await pb.collection("schede").delete(r.id); }catch(_e){} }
-    }catch(_e){}
-    // 1b. cancella gli inviti che ho INVIATO e che nessuno ha accettato: la regola Delete lo permette (mittenteEmail), altrimenti resterebbero sul server per sempre con email e scheda dentro
+    // 1. inviti che ho INVIATO e non accettati: non sono legati all'utente, il server non li toglie da solo
     try{
       const inviti = await pb.collection("condivisioni").getFullList({ filter: pb.filter("mittenteEmail:lower = {:e}", { e: String(m.email || "").toLowerCase() }), requestKey: null });
       for(const iv of (inviti || [])){ try{ await pb.collection("condivisioni").delete(iv.id); }catch(_e){} }
     }catch(_e){}
-    // 2. cancella il record utente
+    // 2. utente: schede e tombe le cancella il SERVER in cascade insieme a lui (cascadeDelete su schede.user ed eliminazioni.user) — tutto o niente, in transazione
     await pb.collection("users").delete(m.id);
   }catch(e){
     alert("Eliminazione non riuscita: " + (e && e.message ? e.message : e));
