@@ -159,6 +159,7 @@
     text-align:center; white-space:normal; line-height:1.25; overflow-wrap:break-word;
     text-transform:capitalize;
   }
+  .optbtn.xs{font-size:10px; padding-left:1px; padding-right:1px; white-space:nowrap; overflow-wrap:normal;}
   .optbtn.on{background:var(--wine); color:#fff; border-color:var(--wine);}
   .btnrow.miss{outline:2px solid #c0392b; border-radius:10px; background:#fdf3f2;}
   .chip{
@@ -243,7 +244,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.32</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.33</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +279,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.32</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.33</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -674,59 +675,6 @@ function setVis(id, show){
   }
 }
 
-/* riduce il font SOLO dei bottoni le cui parole non entrano su una riga (es. Astringente, Abbastanza Limpido).
-   Misura col canvas (non dipende da scrollWidth, inaffidabile nella PWA iOS): restringe finché il testo entra nella larghezza utile. */
-function adattaFontScelte(){
-  const canvas = adattaFontScelte._c || (adattaFontScelte._c = document.createElement("canvas"));
-  const ctx = canvas.getContext("2d");
-  document.querySelectorAll(".optbtn").forEach(b => {
-    const cs = getComputedStyle(b);
-    const base = parseFloat(cs.fontSize) || 13;
-    const fam = cs.fontFamily || "inherit";
-    const weight = cs.fontWeight || "400";
-    const cw = b.clientWidth;
-    if(cw < 20){ return; }   // pagina nascosta o non ancora disposta: NON misurare (sennò w~10 e tutto collassa al minimo)
-    const w = Math.max(10, cw - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
-    const txt = b.textContent || "";
-    if(txt.indexOf(" ") >= 0){
-      b.style.whiteSpace = "normal";
-      if(/abbastanza\s+limpido/i.test(txt)){
-        // caso speciale: riduci finché la parola più lunga entra, POI lascia andare a capo
-        b.style.fontSize = "";
-        const parole = txt.split(/\s+/);
-        let size = base;
-        ctx.font = weight + " " + size + "px " + fam;
-        while(size > 9 && parole.some(pp => ctx.measureText(pp).width > w)){
-          size -= 0.5;
-          ctx.font = weight + " " + size + "px " + fam;
-        }
-        b.style.fontSize = (size < base ? size : "") + "px";
-      }else{
-        // più parole (Mod. Morbido, Poco Tannico, Di Corpo Pieno): va a capo, font invariato
-        b.style.fontSize = "";
-      }
-      return;
-    }
-    // parola singola lunga (Astringente, Accettabile, Eccellente...): riduci SOLO lei finché entra su una riga
-    b.style.whiteSpace = "nowrap";
-    let size = base;
-    ctx.font = weight + " " + size + "px " + fam;
-    while(size > 9 && ctx.measureText(txt).width > w){
-      size -= 0.5;
-      ctx.font = weight + " " + size + "px " + fam;
-    }
-    b.style.fontSize = (size < base ? size : "") + "px";
-  });
-}
-let _resizeTimer = null;
-window.addEventListener("resize", function(){
-  clearTimeout(_resizeTimer);
-  _resizeTimer = setTimeout(adattaFontScelte, 150);
-});
-window.addEventListener("orientationchange", function(){
-  setTimeout(adattaFontScelte, 300);
-});
-
 function campoVisibile(el){
   if(el.type === "hidden"){
     const c = document.getElementById("btns_" + el.id) || document.getElementById("wrap_" + el.id) || document.getElementById("row_" + el.id);
@@ -742,10 +690,11 @@ function converti(id){
   const w = document.createElement("div");
   w.className = "btnrow";
   w.id = "btns_" + id;
+  const molti = vals.length >= 5;   // righe strette: le parole lunghe prendono la classe xs (font ridotto, deterministico)
   vals.forEach(v => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "optbtn";
+    b.className = "optbtn" + (molti && abbr(v).length >= 8 ? " xs" : "");
     b.textContent = abbr(v);
     b.dataset.v = v;
     b.onclick = () => scegli(id, v);
@@ -773,6 +722,7 @@ function scegli(id, v){
 
 function abbr(v){
   if(v === "Moderatamente persistente") return v; // per esteso: il CSS capitalize mostra "Moderatamente Persistente"
+  if(v === "Abbastanza limpido") return "Abb. limpido";
   return v.replace(/^Moderatamente /, "mod. ").replace(/^Mediamente /, "med. ");
 }
 
@@ -3059,8 +3009,6 @@ function showTab(id, btn){
   document.getElementById(id).classList.add("active");
   btn.classList.add("active");
   if(id === "scarica") aggiornaLista();
-  requestAnimationFrame(adattaFontScelte);
-  setTimeout(adattaFontScelte, 400);
 }
 
 /* ---- tab multipli: ogni scheda aperta ha un tab con stato proprio ---- */
