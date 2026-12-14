@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.33</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.32</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.33</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.32</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -784,37 +784,20 @@ function sincronizzaBottoni(){
   });
 }
 
-const MAPPA_TIPO_OLD = {"Rosso fermo":"Rosso Fermo","Rosso frizzante":"Rosso Frizzante","Spumante rosso":"Rosso Spumante","Bianco fermo":"Bianco Fermo","Bianco frizzante":"Bianco Frizzante","Spumante bianco":"Bianco Spumante","Rosato fermo":"Rosato Fermo","Rosato frizzante":"Rosato Frizzante","Spumante rosato":"Rosato Spumante","Vino dolce / passito":"Vino Dolce/Passito","Liquoroso":"Vino Liquoroso","Rosato":"Rosato Fermo","Rosato spumante":"Rosato Spumante"};
-function TIPO_NORMALIZZATA(v){ return MAPPA_TIPO_OLD[v] || v; }
-
 function aggiornaVisibilita(){
   const t = document.getElementById("tipologia").value;
   const MAPPA = {
-    "Rosso Fermo":          {colore:["coloreRo"], friz:false},
-    "Rosso Frizzante":      {colore:["coloreRo"], friz:true},
-    "Rosso Spumante":       {colore:["coloreRo"], friz:true},
-    "Bianco Fermo":         {colore:["coloreB"], friz:false},
-    "Bianco Frizzante":     {colore:["coloreB"], friz:true},
-    "Bianco Spumante":      {colore:["coloreB"], friz:true},
-    "Rosato Fermo":         {colore:["coloreR"], friz:false},
-    "Rosato Frizzante":     {colore:["coloreR"], friz:true},
-    "Rosato Spumante":      {colore:["coloreR"], friz:true},
-    "Vino Dolce/Passito":   {colore:["coloreB","coloreR","coloreRo"], friz:false},
-    "Vino Liquoroso":       {colore:["coloreB","coloreR","coloreRo"], friz:false},
-    // alias per schede salvate con versioni precedenti
-    "Rosso fermo":          {colore:["coloreRo"], friz:false},
-    "Rosso frizzante":      {colore:["coloreRo"], friz:true},
-    "Spumante rosso":       {colore:["coloreRo"], friz:true},
-    "Bianco fermo":         {colore:["coloreB"], friz:false},
-    "Bianco frizzante":     {colore:["coloreB"], friz:true},
-    "Spumante bianco":      {colore:["coloreB"], friz:true},
-    "Rosato fermo":         {colore:["coloreR"], friz:false},
-    "Rosato frizzante":     {colore:["coloreR"], friz:true},
-    "Spumante rosato":      {colore:["coloreR"], friz:true},
-    "Vino dolce / passito": {colore:["coloreB","coloreR","coloreRo"], friz:false},
-    "Liquoroso":            {colore:["coloreB","coloreR","coloreRo"], friz:false},
-    "Rosato":               {colore:["coloreR"], friz:false},
-    "Rosato spumante":      {colore:["coloreR"], friz:true}
+    "Rosso Fermo":        {colore:["coloreRo"], friz:false},
+    "Rosso Frizzante":    {colore:["coloreRo"], friz:true},
+    "Rosso Spumante":     {colore:["coloreRo"], friz:true},
+    "Bianco Fermo":       {colore:["coloreB"], friz:false},
+    "Bianco Frizzante":   {colore:["coloreB"], friz:true},
+    "Bianco Spumante":    {colore:["coloreB"], friz:true},
+    "Rosato Fermo":       {colore:["coloreR"], friz:false},
+    "Rosato Frizzante":   {colore:["coloreR"], friz:true},
+    "Rosato Spumante":    {colore:["coloreR"], friz:true},
+    "Vino Dolce/Passito": {colore:["coloreB","coloreR","coloreRo"], friz:false},
+    "Vino Liquoroso":     {colore:["coloreB","coloreR","coloreRo"], friz:false}
   };
   const conf = MAPPA[t];
   ["coloreB","coloreR","coloreRo"].forEach(id => setVis(id, !!conf && conf.colore.indexOf(id) >= 0));
@@ -3162,7 +3145,6 @@ function applicaStato(st){
   exitEdit();
   document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
   CAMPI_GENERALI.forEach(k => { const el = document.getElementById(k); if(el) el.value = (k === "data") ? isoIT(st[k] || "") : (st[k] || ""); });
-  const tipEl = document.getElementById("tipologia"); if(tipEl) tipEl.value = TIPO_NORMALIZZATA(tipEl.value);
   blendSel = (st.blend || []).slice();
   annataCambiata();
   renderBlend();
