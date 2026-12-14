@@ -243,7 +243,7 @@
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;">
     <div style="min-width:0;">
       <h1>🍷 Schede AIS</h1>
-      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.31</span>
+      <span class="ver" style="margin-left:0;display:inline-block;margin-top:3px;">1.6.32</span>
     </div>
     <div id="userChip" style="display:none;flex-direction:column;align-items:stretch;gap:3px;min-width:0;">
       <div style="position:relative;">
@@ -278,7 +278,7 @@
 <div id="loginOverlay">
   <div class="login-card">
     <div class="login-logo">🍷</div>
-    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.31</span></h2>
+    <h2>Schede AIS <span style="font-size:12px;color:#8a7a72;font-weight:400;">1.6.32</span></h2>
     <p class="login-sub">Accedi per salvare le tue schede online<br>e ritrovarle da qualsiasi dispositivo.</p>
     <button id="btnGoogle" onclick="loginGoogle()">Accedi con Google</button>
     <div style="margin:18px 0 4px;font-size:12px;color:#8a7a72">oppure con email</div>
@@ -317,10 +317,10 @@
       <div style="flex:1;min-width:0;"><label>Ora</label><div style="position:relative;"><input id="ora" type="time" style="width:100%;padding-right:80px;box-sizing:border-box;"><button type="button" class="btn-rip-dataora" onclick="ripristinaDataOra()" title="Ripristina data e ora precedenti (il cambio di un dato li aveva aggiornati a ora)" style="display:none;position:absolute;right:42px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;line-height:1;">⏪</button><button type="button" onclick="dataOraAdesso()" title="Data e ora attuali" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:1px solid #d8cfc7;background:#fff;border-radius:8px;cursor:pointer;font-size:15px;line-height:1;">🔄</button></div></div>
       <div><label>Tipologia vino <span style="color:#c0392b;font-size:11px;position:relative;top:-3px;">*</span></label>
         <select id="tipologia" onchange="aggiornaVisibilita()"><option value="">—</option>
-          <option>Rosso fermo</option><option>Bianco fermo</option><option>Rosato fermo</option>
-          <option>Rosso frizzante</option><option>Bianco frizzante</option><option>Rosato frizzante</option>
-          <option>Spumante bianco</option><option>Spumante rosso</option><option>Spumante rosato</option>
-          <option>Vino dolce / passito</option><option>Liquoroso</option>
+          <option>Rosso Fermo</option><option>Rosso Frizzante</option><option>Rosso Spumante</option>
+          <option>Bianco Fermo</option><option>Bianco Frizzante</option><option>Bianco Spumante</option>
+          <option>Rosato Fermo</option><option>Rosato Frizzante</option><option>Rosato Spumante</option>
+          <option>Vino Dolce/Passito</option><option>Vino Liquoroso</option>
         </select>
       </div>
       <div><label>Campione n.</label><select id="campione"><option value="">—</option></select></div>
@@ -689,9 +689,22 @@ function adattaFontScelte(){
     const w = Math.max(10, cw - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
     const txt = b.textContent || "";
     if(txt.indexOf(" ") >= 0){
-      // più parole (Mod. Morbido, Poco Tannico, Di Corpo Pieno): va a capo, font invariato
       b.style.whiteSpace = "normal";
-      b.style.fontSize = "";
+      if(/abbastanza\s+limpido/i.test(txt)){
+        // caso speciale: riduci finché la parola più lunga entra, POI lascia andare a capo
+        b.style.fontSize = "";
+        const parole = txt.split(/\s+/);
+        let size = base;
+        ctx.font = weight + " " + size + "px " + fam;
+        while(size > 9 && parole.some(pp => ctx.measureText(pp).width > w)){
+          size -= 0.5;
+          ctx.font = weight + " " + size + "px " + fam;
+        }
+        b.style.fontSize = (size < base ? size : "") + "px";
+      }else{
+        // più parole (Mod. Morbido, Poco Tannico, Di Corpo Pieno): va a capo, font invariato
+        b.style.fontSize = "";
+      }
       return;
     }
     // parola singola lunga (Astringente, Accettabile, Eccellente...): riduci SOLO lei finché entra su una riga
@@ -759,6 +772,7 @@ function scegli(id, v){
 }
 
 function abbr(v){
+  if(v === "Moderatamente persistente") return v; // per esteso: il CSS capitalize mostra "Moderatamente Persistente"
   return v.replace(/^Moderatamente /, "mod. ").replace(/^Mediamente /, "med. ");
 }
 
@@ -773,21 +787,34 @@ function sincronizzaBottoni(){
 function aggiornaVisibilita(){
   const t = document.getElementById("tipologia").value;
   const MAPPA = {
+    "Rosso Fermo":          {colore:["coloreRo"], friz:false},
+    "Rosso Frizzante":      {colore:["coloreRo"], friz:true},
+    "Rosso Spumante":       {colore:["coloreRo"], friz:true},
+    "Bianco Fermo":         {colore:["coloreB"], friz:false},
+    "Bianco Frizzante":     {colore:["coloreB"], friz:true},
+    "Bianco Spumante":      {colore:["coloreB"], friz:true},
+    "Rosato Fermo":         {colore:["coloreR"], friz:false},
+    "Rosato Frizzante":     {colore:["coloreR"], friz:true},
+    "Rosato Spumante":      {colore:["coloreR"], friz:true},
+    "Vino Dolce/Passito":   {colore:["coloreB","coloreR","coloreRo"], friz:false},
+    "Vino Liquoroso":       {colore:["coloreB","coloreR","coloreRo"], friz:false},
+    // alias per schede salvate con versioni precedenti
     "Rosso fermo":          {colore:["coloreRo"], friz:false},
-    "Bianco fermo":         {colore:["coloreB"], friz:false},
-    "Rosato fermo":         {colore:["coloreR"], friz:false},
     "Rosso frizzante":      {colore:["coloreRo"], friz:true},
-    "Bianco frizzante":     {colore:["coloreB"], friz:true},
-    "Rosato frizzante":     {colore:["coloreR"], friz:true},
-    "Spumante bianco":      {colore:["coloreB"], friz:true},
     "Spumante rosso":       {colore:["coloreRo"], friz:true},
+    "Bianco fermo":         {colore:["coloreB"], friz:false},
+    "Bianco frizzante":     {colore:["coloreB"], friz:true},
+    "Spumante bianco":      {colore:["coloreB"], friz:true},
+    "Rosato fermo":         {colore:["coloreR"], friz:false},
+    "Rosato frizzante":     {colore:["coloreR"], friz:true},
     "Spumante rosato":      {colore:["coloreR"], friz:true},
     "Vino dolce / passito": {colore:["coloreB","coloreR","coloreRo"], friz:false},
     "Liquoroso":            {colore:["coloreB","coloreR","coloreRo"], friz:false},
-    // alias per schede salvate con versioni precedenti
     "Rosato":               {colore:["coloreR"], friz:false},
     "Rosato spumante":      {colore:["coloreR"], friz:true}
   };
+  const MAPPA_TIPO_OLD = {"Rosso fermo":"Rosso Fermo","Rosso frizzante":"Rosso Frizzante","Spumante rosso":"Rosso Spumante","Bianco fermo":"Bianco Fermo","Bianco frizzante":"Bianco Frizzante","Spumante bianco":"Bianco Spumante","Rosato fermo":"Rosato Fermo","Rosato frizzante":"Rosato Frizzante","Spumante rosato":"Rosato Spumante","Vino dolce / passito":"Vino Dolce/Passito","Liquoroso":"Vino Liquoroso","Rosato":"Rosato Fermo","Rosato spumante":"Rosato Spumante"};
+  function TIPO_NORMALIZZATA(v){ return MAPPA_TIPO_OLD[v] || v; }
   const conf = MAPPA[t];
   ["coloreB","coloreR","coloreRo"].forEach(id => setVis(id, !!conf && conf.colore.indexOf(id) >= 0));
   setVis("consistenza", !!conf && !conf.friz);
@@ -3134,6 +3161,7 @@ function applicaStato(st){
   exitEdit();
   document.querySelectorAll("#nuova .miss").forEach(e => e.classList.remove("miss"));
   CAMPI_GENERALI.forEach(k => { const el = document.getElementById(k); if(el) el.value = (k === "data") ? isoIT(st[k] || "") : (st[k] || ""); });
+  const tipEl = document.getElementById("tipologia"); if(tipEl) tipEl.value = TIPO_NORMALIZZATA(tipEl.value);
   blendSel = (st.blend || []).slice();
   annataCambiata();
   renderBlend();
